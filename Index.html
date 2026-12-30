@@ -1,0 +1,2695 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bistro Warisan 3D — Classic Diner Dash Chibi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --cream: #fff9ed;
+      --border: #b45309;
+      --brown: #3b2314;
+      --muted: #7c5840;
+      --gold: #f59e0b;
+      --green: #10b981;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1c120d;
+      font-family: 'Nunito', sans-serif;
+      color: var(--brown);
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* SVG Drag Tether Overlay */
+    #drag-svg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    /* 2D Projected World Overlays */
+    #world-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+
+    .world-tag {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      pointer-events: none;
+    }
+
+    .bubble-pill {
+      background: #ffffff;
+      border: 2.5px solid var(--blue);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--brown);
+      box-shadow: 0 3px 8px rgba(0,0,0,0.28);
+      white-space: nowrap;
+      animation: bobbing 1s ease-in-out infinite;
+    }
+
+    .bubble-pill.pay { border-color: var(--green); background: #ecfdf5; }
+    .bubble-pill.angry { border-color: var(--red); background: #fee2e2; color: #991b1b; }
+    .bubble-pill.gold { border-color: var(--gold); background: #fef3c7; color: #92400e; }
+    .bubble-pill.dish { border-color: var(--gold); background: #fffbeb; font-size: 0.78rem; animation: none; }
+
+    .hearts-row {
+      display: flex;
+      gap: 1px;
+      background: rgba(24, 14, 8, 0.62);
+      padding: 2px 5px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      line-height: 1;
+    }
+
+    .q-badge {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #fbbf24, #d97706);
+      border: 2px solid #fff;
+      color: #fff;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+    }
+
+    .popup-float {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 700;
+      font-size: 1.12rem;
+      text-shadow: 0 2px 0 #fff, 0 -2px 0 #fff, 2px 0 0 #fff, -2px 0 0 #fff, 0 4px 10px rgba(0,0,0,0.35);
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 8;
+    }
+
+    @keyframes bobbing {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    /* Classic Diner Dash HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 8px 10px;
+    }
+
+    #hud.hidden { display: none; }
+
+    .hud-top {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: linear-gradient(180deg, rgba(255,249,237,0.97), rgba(245,228,195,0.97));
+      border: 3px solid var(--border);
+      border-radius: 16px;
+      padding: 6px 12px;
+      box-shadow: 0 5px 0 #78350f, 0 10px 22px rgba(0,0,0,0.38);
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: #fff;
+      border: 2px solid #e2be84;
+      border-radius: 11px;
+      padding: 3px 9px;
+      font-weight: 800;
+      font-size: 0.82rem;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pill .v {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 0.96rem;
+      color: var(--brown);
+    }
+
+    .open-badge {
+      padding: 2px 7px;
+      border-radius: 7px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 0.72rem;
+      color: #fff;
+      background: var(--green);
+    }
+
+    .open-badge.closed { background: var(--red); }
+
+    /* Goal & Expert Thermometer */
+    .thermo-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 190px;
+      flex: 1;
+      max-width: 280px;
+      gap: 2px;
+    }
+
+    .thermo-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      font-weight: 800;
+    }
+
+    .thermo-track {
+      position: relative;
+      width: 100%;
+      height: 13px;
+      background: #e5d2b3;
+      border-radius: 999px;
+      border: 2px solid var(--border);
+      overflow: hidden;
+    }
+
+    .thermo-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f59e0b 0%, #10b981 70%, #3b82f6 100%);
+      transition: width 0.25s ease;
+    }
+
+    .thermo-mark {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2.5px;
+      background: #78350f;
+      z-index: 2;
+    }
+
+    .btn-sm {
+      font-family: 'Fredoka', sans-serif;
+      background: linear-gradient(180deg, #fbbf24, #d97706);
+      color: #fff;
+      border: 2px solid #92400e;
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #78350f;
+      white-space: nowrap;
+    }
+
+    .btn-sm:active { transform: translateY(2px); box-shadow: 0 1px 0 #78350f; }
+    .btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-sm.blue { background: linear-gradient(180deg, #60a5fa, #2563eb); border-color: #1e40af; box-shadow: 0 3px 0 #1e3a8a; }
+    .btn-sm.red { background: linear-gradient(180deg, #f87171, #dc2626); border-color: #991b1b; box-shadow: 0 3px 0 #7f1d1d; }
+    .btn-sm.purple { background: linear-gradient(180deg, #a78bfa, #7c3aed); border-color: #5b21b6; box-shadow: 0 3px 0 #4c1d95; }
+
+    /* Bottom Hands & Abilities Bar */
+    .hud-bottom {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: linear-gradient(180deg, rgba(255,249,237,0.96), rgba(245,228,195,0.96));
+      border: 3px solid var(--border);
+      border-radius: 16px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 0 #78350f;
+    }
+
+    .hand-slot {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #fff;
+      border: 2px solid #d4a76a;
+      border-radius: 10px;
+      padding: 4px 9px;
+      min-width: 145px;
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    .hand-lbl {
+      background: #fef3c7;
+      color: #92400e;
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+    }
+
+    .hand-x {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: 1.5px solid #f87171;
+      border-radius: 6px;
+      padding: 0px 5px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .hand-x.hidden { display: none; }
+
+    .combo-pill {
+      background: linear-gradient(180deg, #fef3c7, #fde68a);
+      border: 2px solid #d97706;
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 0.84rem;
+      color: #92400e;
+    }
+
+    /* Modals & Screens */
+    .screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      background: rgba(24, 14, 8, 0.76);
+      backdrop-filter: blur(4px);
+    }
+
+    .screen.char-bg {
+      background: linear-gradient(180deg, rgba(24,14,8,0.42) 0%, rgba(24,14,8,0.08) 45%, rgba(24,14,8,0.82) 100%);
+      backdrop-filter: none;
+      align-items: flex-end;
+      padding-bottom: 18px;
+      pointer-events: none;
+    }
+
+    .screen.hidden { display: none; }
+
+    .card {
+      background: linear-gradient(180deg, #fffdf7, #fcefd7);
+      border: 4px solid var(--border);
+      border-radius: 22px;
+      width: 100%;
+      max-width: 780px;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 18px 22px;
+      box-shadow: 0 10px 0 #78350f, 0 22px 45px rgba(0,0,0,0.55);
+      text-align: center;
+      pointer-events: auto;
+    }
+
+    .h-title {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.85rem;
+      color: #b45309;
+      margin: 0 0 4px 0;
+    }
+
+    .h-sub {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin: 0 0 12px 0;
+      font-weight: 700;
+    }
+
+    .char-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .char-opt {
+      background: #fff;
+      border: 3px solid #e5c38b;
+      border-radius: 16px;
+      padding: 10px 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .char-opt.selected {
+      border-color: var(--green);
+      background: #ecfdf5;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+      transform: translateY(-2px);
+    }
+
+    .char-opt h4 { margin: 0 0 3px 0; font-family: 'Fredoka', sans-serif; font-size: 1.1rem; }
+    .char-opt p { margin: 0; font-size: 0.8rem; color: var(--muted); line-height: 1.35; }
+
+    .cta {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.08rem;
+      padding: 9px 24px;
+      border-radius: 14px;
+      border: 3px solid #065f46;
+      background: linear-gradient(180deg, #34d399, #059669);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #064e3b;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .cta:active { transform: translateY(2px); box-shadow: 0 2px 0 #064e3b; }
+    .cta.amber { border-color: #92400e; background: linear-gradient(180deg, #fbbf24, #d97706); box-shadow: 0 4px 0 #78350f; }
+    .cta.blue { border-color: #1e40af; background: linear-gradient(180deg, #60a5fa, #2563eb); box-shadow: 0 4px 0 #1e3a8a; }
+
+    /* Story Dialog */
+    .story-box {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      text-align: left;
+      background: #fff;
+      border: 3px solid #e5c38b;
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .portrait {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #fde68a, #f59e0b);
+      border: 3px solid #92400e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      flex-shrink: 0;
+    }
+
+    .story-box h4 { margin: 0 0 4px 0; font-family: 'Fredoka', sans-serif; color: #b45309; font-size: 1rem; }
+    .story-box p { margin: 0; font-size: 0.88rem; line-height: 1.45; }
+
+    /* Map & 50 Stages */
+    .map-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #fff;
+      border: 2px solid #ecd0a4;
+      border-radius: 12px;
+      padding: 7px 12px;
+      margin-bottom: 10px;
+      font-size: 0.84rem;
+      font-weight: 800;
+    }
+
+    .loc-tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .loc-tab {
+      background: #fff;
+      border: 2px solid #e5c38b;
+      border-radius: 11px;
+      padding: 7px 5px;
+      cursor: pointer;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--brown);
+    }
+
+    .loc-tab.active { background: #fef3c7; border-color: #d97706; box-shadow: 0 3px 0 #b45309; }
+    .loc-tab.locked { opacity: 0.5; }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin: 10px 0 12px 0;
+    }
+
+    .stage-btn {
+      font-family: 'Fredoka', sans-serif;
+      background: #fff;
+      border: 2.5px solid #d4a76a;
+      border-radius: 12px;
+      padding: 8px 5px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      color: var(--brown);
+    }
+
+    .stage-btn:hover:not(:disabled) { background: #fef3c7; border-color: #d97706; }
+    .stage-btn.boss { border-color: #ef4444; background: #fef2f2; }
+    .stage-btn.cleared { border-color: #10b981; background: #ecfdf5; }
+    .stage-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Receipt & Upgrade Shop */
+    .receipt-box {
+      background: #fff;
+      border: 2px dashed #c27803;
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      text-align: left;
+      font-size: 0.86rem;
+    }
+
+    .r-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 3px 0;
+      border-bottom: 1px dotted #ecd0a4;
+      font-weight: 700;
+    }
+
+    .r-row.total {
+      border-bottom: none;
+      border-top: 2px solid #c27803;
+      margin-top: 4px;
+      padding-top: 6px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.05rem;
+      color: #b45309;
+    }
+
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 10px 0 14px 0;
+      text-align: left;
+    }
+
+    .upg-card {
+      background: #fff;
+      border: 2px solid #e5c38b;
+      border-radius: 13px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .upg-top { display: flex; gap: 8px; align-items: center; }
+    .upg-ico { font-size: 1.45rem; width: 36px; height: 36px; border-radius: 9px; background: #fef3c7; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .upg-top h5 { margin: 0; font-family: 'Fredoka', sans-serif; font-size: 0.92rem; }
+    .upg-top p { margin: 1px 0 0 0; font-size: 0.74rem; color: var(--muted); }
+    .upg-bot { display: flex; justify-content: space-between; align-items: center; }
+    .lvl-tag { font-size: 0.72rem; font-weight: 800; color: #047857; background: #d1fae5; padding: 2px 7px; border-radius: 7px; }
+
+    .buy-btn {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 2px solid #b45309;
+      background: linear-gradient(180deg, #fcd34d, #f59e0b);
+      color: #451a03;
+      cursor: pointer;
+    }
+
+    .buy-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .guide-list {
+      text-align: left;
+      background: #fff;
+      border: 2px solid #ecd0a4;
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 720px) {
+      .loc-tabs { grid-template-columns: repeat(2, 1fr); }
+      .shop-grid, .char-grid { grid-template-columns: 1fr; }
+      .hand-slot { min-width: 125px; flex: 1; }
+      .thermo-wrap { min-width: 140px; }
+      .h-title { font-size: 1.45rem; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Three.js 3D Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Drag-and-Drop Visual Tether -->
+  <svg id="drag-svg"></svg>
+
+  <!-- 2D Projected Hearts, Bubbles, Queue Numbers & Popups -->
+  <div id="world-overlay"></div>
+
+  <!-- GAMEPLAY HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-group">
+        <div class="pill">📍 <span class="v" id="hud-stg">Stg 1</span></div>
+        <div class="pill">
+          <span>🕒</span>
+          <span class="v" id="hud-clock">09:00</span>
+          <span class="open-badge" id="hud-open">BUKA</span>
+        </div>
+        <div class="pill">💰 <span class="v" id="hud-coins">0</span></div>
+      </div>
+
+      <div class="thermo-wrap">
+        <div class="thermo-head">
+          <span>Skor: <strong id="hud-score">0</strong></span>
+          <span id="hud-goals">Target: 400 • Ahli: 650 ★</span>
+        </div>
+        <div class="thermo-track">
+          <div class="thermo-fill" id="hud-bar"></div>
+          <div class="thermo-mark" id="mark-goal" style="left:65%;" title="Target"></div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <button class="btn-sm blue" id="btn-mute">🔊</button>
+        <button class="btn-sm blue" id="btn-guide">❓</button>
+        <button class="btn-sm" id="btn-pause">⏸️</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="hud-group">
+        <div class="hand-slot">
+          <span class="hand-lbl">Kiri</span>
+          <span id="hand-0" style="flex:1;">Kosong</span>
+          <button class="hand-x hidden" id="clear-0" title="Buang">✕</button>
+        </div>
+        <div class="hand-slot">
+          <span class="hand-lbl">Kanan</span>
+          <span id="hand-1" style="flex:1;">Kosong</span>
+          <button class="hand-x hidden" id="clear-1" title="Buang">✕</button>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="combo-pill" id="hud-chain">⚡ Kombo Aksi: x0</div>
+        <button class="btn-sm purple hidden" id="btn-stereo">🎵 Stereo</button>
+        <button class="btn-sm red" id="btn-clear-q">✖ Batal Antrean</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 1: CHARACTER SELECT (3D TURNTABLE) -->
+  <div id="screen-char" class="screen char-bg">
+    <div class="card" style="max-width: 680px;">
+      <h1 class="h-title">🍽️ Bistro Warisan 3D</h1>
+      <p class="h-sub">Pilih karaktermu! Tinggalkan kantor di kota, selamatkan warung Pak Hendra, dan taklukkan 50 Stage!</p>
+
+      <div class="char-grid">
+        <div class="char-opt selected" id="opt-raka">
+          <h4>👦 Raka (Cowok)</h4>
+          <p>Rambut gelap acak-acakan, kemeja putih lengan tergulung, celemek biru navy. Energik & siap berlari!</p>
+        </div>
+        <div class="char-opt" id="opt-nadia">
+          <h4>👧 Nadia (Cewek)</h4>
+          <p>Kuncir kuda yang memantul saat berlari, blus hangat, celemek merah koral. Cekatan & teliti!</p>
+        </div>
+      </div>
+
+      <button class="cta" id="btn-start-story">✨ Mulai Petualangan</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: STORY DIALOGUE -->
+  <div id="screen-story" class="screen hidden">
+    <div class="card" style="max-width: 600px;">
+      <h2 class="h-title" id="story-heading">📖 Kisah Bistro Warisan</h2>
+      <div class="story-box">
+        <div class="portrait" id="story-ico">👨‍🍳</div>
+        <div>
+          <h4 id="story-spk">Pak Hendra</h4>
+          <p id="story-txt"></p>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:center; gap:10px;">
+        <button class="cta amber" id="btn-story-next">Lanjut ➡️</button>
+        <button class="btn-sm blue" id="btn-story-skip" style="padding:9px 14px;">Lewati</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: WORLD MAP (5 LOCATIONS x 10 STAGES = 50 STAGES) -->
+  <div id="screen-map" class="screen hidden">
+    <div class="card">
+      <h2 class="h-title">🗺️ Peta 5 Lokasi (50 Stage)</h2>
+      <p class="h-sub" id="map-desc"></p>
+
+      <div class="map-bar">
+        <span>💰 Saldo Koin: <strong id="map-coins">0</strong></span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn-sm blue" id="btn-sandbox">🔓 Mode Uji Coba (Buka 50 Stage): MATI</button>
+          <button class="btn-sm" id="btn-map-shop">🛒 Toko Upgrade</button>
+          <button class="btn-sm" id="btn-map-char">👤 Karakter</button>
+        </div>
+      </div>
+
+      <div class="loc-tabs" id="loc-tabs"></div>
+      <div class="stage-grid" id="stage-grid"></div>
+    </div>
+  </div>
+
+  <!-- SCREEN 4: QUICK GUIDE (?) -->
+  <div id="screen-guide" class="screen hidden">
+    <div class="card" style="max-width: 600px;">
+      <h2 class="h-title">❓ Panduan Diner Dash</h2>
+      <div class="guide-list">
+        <strong>1. Dudukkan Tamu (Drag & Drop / Klik):</strong> Seret tamu dari karpet merah ke meja kosong (atau klik tamu lalu klik meja). Kursi akan berubah warna mengikuti baju tamu—dudukkan warna sama berturut-turut untuk <strong>Kombo Warna (+100/+200/+300)!</strong><br />
+        <strong>2. Ambil Pesanan & Roda Pesanan:</strong> Klik meja saat muncul <strong>📋 Pesan!</strong>, lalu klik <strong>Roda Pesanan</strong> di dapur agar Pak Hendra memasak.<br />
+        <strong>3. Antar Hidangan & Bayar:</strong> Saat bel <em>DING!</em> berbunyi, klik piring di konter lalu klik meja sesuai nomornya. Setelah makan, klik <strong>💵 Bayar!</strong>.<br />
+        <strong>4. Bersihkan Piring:</strong> Klik meja berpiring kotor, lalu klik <strong>Bak Piring (Bus Tub)</strong> di kanan dapur.<br />
+        <strong>5. Kombo Aksi & Bantuan:</strong> Lakukan aksi sama berturut-turut (misal ambil 2 pesanan beruntun) untuk <strong>Kombo Aksi</strong>! Gunakan <strong>Mesin Kopi</strong> untuk memulihkan +2.5 Hati tamu di meja.
+      </div>
+      <button class="cta" id="btn-close-guide">👍 Mengerti!</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 5: PAUSE -->
+  <div id="screen-pause" class="screen hidden">
+    <div class="card" style="max-width: 440px;">
+      <h2 class="h-title">⏸️ Permainan Dijeda</h2>
+      <p class="h-sub">Klik hingga 6 objek berurutan untuk antrean aksi. Klik kanan untuk batal antrean.</p>
+      <div style="display:flex; flex-direction:column; gap:9px;">
+        <button class="cta" id="btn-resume" style="justify-content:center;">▶️ Lanjutkan</button>
+        <button class="cta amber" id="btn-restart" style="justify-content:center;">🔄 Ulang Stage Ini</button>
+        <button class="cta blue" id="btn-pause-map" style="justify-content:center;">🗺️ Peta Lokasi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 6: END-OF-SHIFT RECEIPT & UPGRADE SHOP -->
+  <div id="screen-end" class="screen hidden">
+    <div class="card">
+      <h2 class="h-title" id="end-title">🎉 Shift Selesai!</h2>
+      <p class="h-sub" id="end-sub"></p>
+
+      <div class="receipt-box" id="receipt-box">
+        <div class="r-row"><span>Pendapatan & Tip Pelanggan</span><span id="rc-base">+0</span></div>
+        <div class="r-row"><span>Bonus Kombo Warna Kursi</span><span id="rc-color" style="color:#d97706;">+0</span></div>
+        <div class="r-row"><span>Bonus Kombo Aksi Beruntun</span><span id="rc-action" style="color:#2563eb;">+0</span></div>
+        <div class="r-row"><span>Penalti Tamu Pergi</span><span id="rc-pen" style="color:#dc2626;">0</span></div>
+        <div class="r-row total"><span>Total Skor Shift</span><span id="rc-total">0</span></div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; font-family:'Fredoka',sans-serif; color:#92400e; font-size:1.05rem;">
+        <span>🛒 Toko Upgrade Restoran</span>
+        <span>💰 <span id="shop-coins">0</span> Koin</span>
+      </div>
+
+      <div class="shop-grid" id="shop-grid"></div>
+
+      <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+        <button class="cta" id="btn-end-next">➡️ Stage Berikutnya</button>
+        <button class="cta blue" id="btn-end-map">🗺️ Peta Lokasi</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ==========================================================================
+     * BISTRO WARISAN 3D — Authentic Diner Dash 3D Chibi Edition (Three.js r128)
+     * ==========================================================================
+     */
+    (() => {
+      'use strict';
+
+      // ========================================================================
+      // 1. PROCEDURAL WEB AUDIO API SOUND EFFECTS
+      // ========================================================================
+      class SoundFX {
+        constructor() { this.ctx = null; this.muted = false; }
+        init() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        }
+        toggle() { this.muted = !this.muted; return this.muted; }
+        tone(f, type = 'sine', dur = 0.1, vol = 0.15, slide = null, delay = 0) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const t = this.ctx.currentTime + delay;
+          const o = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(f, t);
+          if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(vol, t + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(g); g.connect(this.ctx.destination);
+          o.start(t); o.stop(t + dur + 0.02);
+        }
+        doorChime() { this.tone(659.25, 'sine', 0.14, 0.12, null, 0); this.tone(523.25, 'sine', 0.22, 0.12, null, 0.13); }
+        click() { this.tone(520, 'triangle', 0.06, 0.12, 700); }
+        seat() { this.tone(420, 'sine', 0.09, 0.15, 660); }
+        scribble() { this.tone(720, 'square', 0.04, 0.06, 900, 0); this.tone(860, 'square', 0.04, 0.06, 680, 0.05); }
+        wheelSpin() { for (let i = 0; i < 4; i++) this.tone(400 + i * 90, 'triangle', 0.04, 0.1, null, i * 0.045); }
+        bell() { this.tone(1396.9, 'sine', 0.45, 0.2); this.tone(2793.8, 'sine', 0.28, 0.08); }
+        comboScale(level) {
+          const base = 523.25 * Math.pow(1.122, Math.min(8, level));
+          this.tone(base, 'triangle', 0.11, 0.16, null, 0);
+          this.tone(base * 1.25, 'triangle', 0.16, 0.18, null, 0.07);
+        }
+        cash() { this.tone(987.77, 'triangle', 0.09, 0.16, null, 0); this.tone(1318.5, 'sine', 0.26, 0.2, null, 0.08); }
+        dish() { this.tone(840, 'triangle', 0.06, 0.11, 560); }
+        coffee() { this.tone(360, 'sine', 0.13, 0.14, 620); }
+        stereo() { [523, 659, 784, 1046].forEach((n, i) => this.tone(n, 'sine', 0.14, 0.15, null, i * 0.07)); }
+        angry() { this.tone(210, 'sawtooth', 0.16, 0.14, 140, 0); this.tone(150, 'sawtooth', 0.22, 0.14, 95, 0.15); }
+        error() { this.tone(190, 'sawtooth', 0.1, 0.1, 140); }
+        fanfare() { [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => this.tone(n, 'triangle', 0.2, 0.18, null, i * 0.11)); }
+        fail() { [392, 349.23, 311.13, 261.63].forEach((n, i) => this.tone(n, 'sawtooth', 0.18, 0.12, null, i * 0.13)); }
+      }
+      const sfx = new SoundFX();
+
+      // ========================================================================
+      // 2. CONFIG: 5 LOCATIONS, 50 STAGES, 5 COLORS, 5 ARCHETYPES, 6 UPGRADES
+      // ========================================================================
+      const PARTY_COLORS = [
+        { id: 'red',    name: 'Merah',  hex: 0xef4444, css: '#ef4444' },
+        { id: 'blue',   name: 'Biru',   hex: 0x3b82f6, css: '#3b82f6' },
+        { id: 'green',  name: 'Hijau',  hex: 0x10b981, css: '#10b981' },
+        { id: 'yellow', name: 'Kuning', hex: 0xf59e0b, css: '#f59e0b' },
+        { id: 'purple', name: 'Ungu',   hex: 0x8b5cf6, css: '#8b5cf6' }
+      ];
+
+      const ARCHETYPES = {
+        REGULAR:  { id: 'REGULAR',  name: 'Warga',     drain: 0.22, eat: 4.5, pay: 90,  tip: 1.0, badge: '' },
+        BUSINESS: { id: 'BUSINESS', name: 'Eksekutif', drain: 0.34, eat: 2.8, pay: 115, tip: 1.4, badge: '💼' },
+        SENIOR:   { id: 'SENIOR',   name: 'Lansia',    drain: 0.14, eat: 6.2, pay: 95,  tip: 1.1, badge: '👓' },
+        CRITIC:   { id: 'CRITIC',   name: 'Kritikus',  drain: 0.32, eat: 4.2, pay: 140, tip: 1.8, badge: '🧐' },
+        VIP:      { id: 'VIP',      name: 'Tamu VIP',  drain: 0.35, eat: 4.0, pay: 180, tip: 2.2, badge: '👑' }
+      };
+
+      const LOCATIONS = [
+        {
+          id: 0, name: 'Warung Kampung "Rasa Lama"', short: '1. Warung Kampung',
+          desc: 'Lantai kayu hangat & aksen bambu. Stage 10 Boss: Festival Panen Desa.',
+          floor1: 0xd9a773, floor2: 0xc89560, wall: 0xfde68a, counter: 0x92400e, bg: 0x2b1c13, tables: 4, boss: 'Festival Panen Desa'
+        },
+        {
+          id: 1, name: 'Kedai Lintas Raya', short: '2. Kedai Lintas Raya',
+          desc: 'Lantai catur diner klasik pinggir jalan lintas. Stage 20 Boss: Kunjungan Food Vlogger.',
+          floor1: 0xf1f5f9, floor2: 0x334155, wall: 0xfef2f2, counter: 0xb91c1c, bg: 0x1e293b, tables: 5, boss: 'Kunjungan Food Vlogger'
+        },
+        {
+          id: 2, name: 'Kafe Taman Kota', short: '3. Kafe Taman Kota',
+          desc: 'Teras batu taman asri & lampu gantung hangat. Stage 30 Boss: Ujian Kritikus Kuliner.',
+          floor1: 0xd6d3d1, floor2: 0xc2beb9, wall: 0xdcfce7, counter: 0x047857, bg: 0x143326, tables: 5, boss: 'Ujian Kritikus Kuliner'
+        },
+        {
+          id: 3, name: 'Bistro Distrik Bisnis', short: '4. Distrik Bisnis',
+          desc: 'Marmer mengilap & aksen kuningan elit. Stage 40 Boss: Jamuan Eksekutif.',
+          floor1: 0x94a3b8, floor2: 0x64748b, wall: 0xe0f2fe, counter: 0x1e3a8a, bg: 0x0f172a, tables: 6, boss: 'Jamuan Eksekutif'
+        },
+        {
+          id: 4, name: 'Grand Bistro "Mahkota Rasa"', short: '5. Grand Bistro',
+          desc: 'Mahoni gelap, emas & merah marun mewah. Stage 50 Boss: Final vs Chef Victor!',
+          floor1: 0x451a03, floor2: 0x5c2406, wall: 0xfffbeb, counter: 0xb45309, bg: 0x1c120b, tables: 6, boss: 'Final vs Chef Victor'
+        }
+      ];
+
+      const UPGRADES = [
+        { id: 'speed',  name: 'Sepatu Kilat',        icon: '👟', desc: 'Kecepatan lari karakter +18% per level.', base: 120, step: 110, max: 4 },
+        { id: 'stove',  name: 'Kompor Turbo',        icon: '🔥', desc: 'Pak Hendra memasak 18% lebih cepat.',     base: 140, step: 120, max: 4 },
+        { id: 'coffee', name: 'Mesin Kopi',          icon: '☕', desc: 'Buka Mesin Kopi (+2.5 Hati di meja).',    base: 150, step: 150, max: 1 },
+        { id: 'podium', name: 'Podium Nyaman',       icon: '🛎️', desc: 'Kesabaran antrean berkurang 22% lebih lambat.', base: 130, step: 120, max: 3 },
+        { id: 'stereo', name: 'Musik Kafe (Stereo)', icon: '🎵', desc: 'Tombol Stereo pulihkan +1.5 Hati antrean!', base: 180, step: 180, max: 1 },
+        { id: 'decor',  name: 'Dekorasi Tip Premium',icon: '🪴', desc: 'Bonus tip & skor +15% per level.',        base: 150, step: 130, max: 4 }
+      ];
+
+      function getStageConfig(stageNum) {
+        const locIdx = Math.min(4, Math.floor((stageNum - 1) / 10));
+        const sub = ((stageNum - 1) % 10) + 1;
+        const isBoss = sub === 10;
+        const goal = Math.round((400 + (stageNum - 1) * 65) * (isBoss ? 1.25 : 1));
+        const expert = Math.round(goal * 1.45);
+        const shiftDuration = 75 + Math.min(25, locIdx * 5) + (isBoss ? 10 : 0);
+        const spawnInterval = Math.max(3.6, 7.2 - stageNum * 0.07);
+        return { stageNum, locIdx, sub, isBoss, goal, expert, shiftDuration, spawnInterval, tableCount: LOCATIONS[locIdx].tables };
+      }
+
+      // ========================================================================
+      // 3. PERSISTENT SAVE & GAME STATE
+      // ========================================================================
+      const SAVE_KEY = 'bistro_warisan_3d_save_v2';
+
+      const state = {
+        mode: 'CHAR', // CHAR, STORY, MAP, PLAYING, PAUSED, END
+        hero: 'raka',
+        coins: 150,
+        unlockedStage: 1,
+        stars: {}, // stageNum -> 1 (Goal) | 2 (Expert)
+        sandbox: false,
+        mapLoc: 0,
+        upgrades: { speed: 0, stove: 0, coffee: 0, podium: 0, stereo: 0, decor: 0 },
+
+        // Story queue
+        storyLines: [],
+        storyIdx: 0,
+        storyCallback: null,
+
+        // Active shift
+        cfg: null,
+        shiftElapsed: 0,
+        isOpen: true,
+        scoreBase: 0,
+        scoreColor: 0,
+        scoreAction: 0,
+        scorePenalty: 0,
+        lastActionType: null,
+        actionChain: 0,
+        stereoCooldown: 0,
+
+        spawnTimer: 1.2,
+        nextPartyId: 1,
+        waitingLine: [null, null, null, null],
+        selectedPartyId: null,
+
+        tables: [],
+        kitchenSlots: [], // 6 serving slots
+        cookingQueue: [], // orders hung on wheel waiting for a slot
+        wheelSpinTimer: 0,
+
+        waiter: {
+          x: 0, z: 1.8, rotY: 0,
+          hands: [null, null], // { type: 'TICKET'|'DISH'|'DIRTY'|'COFFEE', tableId? }
+          queue: [], // max 6
+          squash: 0, jump: 0, dustTimer: 0
+        },
+
+        particles: [],
+        popups: [],
+        time: 0
+      };
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return;
+          const d = JSON.parse(raw);
+          if (d.hero) state.hero = d.hero;
+          if (typeof d.coins === 'number') state.coins = d.coins;
+          if (typeof d.unlockedStage === 'number') state.unlockedStage = d.unlockedStage;
+          if (d.stars) state.stars = d.stars;
+          if (d.upgrades) Object.assign(state.upgrades, d.upgrades);
+        } catch (_) {}
+      }
+
+      function writeSave() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify({
+            hero: state.hero,
+            coins: state.coins,
+            unlockedStage: state.unlockedStage,
+            stars: state.stars,
+            upgrades: state.upgrades
+          }));
+        } catch (_) {}
+      }
+
+      // ========================================================================
+      // 4. THREE.JS SCENE, LIGHTS & FIXED DINER DASH CAMERA
+      // ========================================================================
+      const container = document.getElementById('canvas-container');
+      const worldOverlay = document.getElementById('world-overlay');
+      const dragSvg = document.getElementById('drag-svg');
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x2b1c13);
+
+      const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      const ambientLight = new THREE.AmbientLight(0xfff4e0, 0.76);
+      scene.add(ambientLight);
+
+      const sunLight = new THREE.DirectionalLight(0xffe4b5, 0.88);
+      sunLight.position.set(8, 18, 11);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 1024;
+      sunLight.shadow.mapSize.height = 1024;
+      sunLight.shadow.camera.near = 2;
+      sunLight.shadow.camera.far = 45;
+      const sd = 13;
+      sunLight.shadow.camera.left = -sd; sunLight.shadow.camera.right = sd;
+      sunLight.shadow.camera.top = sd; sunLight.shadow.camera.bottom = -sd;
+      sunLight.shadow.bias = -0.001;
+      scene.add(sunLight);
+
+      const envGroup = new THREE.Group();
+      const previewGroup = new THREE.Group();
+      const gameGroup = new THREE.Group();
+      const fxGroup = new THREE.Group();
+      scene.add(envGroup, previewGroup, gameGroup, fxGroup);
+
+      let previewYaw = 0.3;
+
+      function updateCamera() {
+        if (state.mode === 'CHAR') {
+          const r = 5.2;
+          camera.position.set(Math.sin(previewYaw) * r, 2.35, Math.cos(previewYaw) * r);
+          camera.lookAt(0, 1.05, 0);
+        } else {
+          // Fixed classic Diner Dash 3/4 isometric view adapted to viewport aspect
+          const aspect = window.innerWidth / window.innerHeight;
+          const dist = aspect < 1.1 ? 23.5 : 18.2;
+          camera.position.set(0, dist * 0.74, dist * 0.66);
+          camera.lookAt(0, 0.1, 0.35);
+        }
+      }
+
+      // ========================================================================
+      // 5. CHIBI 3D CHARACTER BUILDER
+      // ========================================================================
+      function mat(hex, rough = 0.68, metal = 0.05) {
+        return new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal });
+      }
+
+      function createChibi(opts) {
+        const root = new THREE.Group();
+        const body = new THREE.Group();
+        root.add(body);
+
+        const skinM = mat(opts.skin || 0xfde2c4, 0.65);
+        const shirtM = mat(opts.shirt || 0xffffff, 0.75);
+        const hairM = mat(opts.hair || 0x2c1b18, 0.8);
+        const pantsM = mat(opts.pants || 0x334155, 0.8);
+
+        // Legs
+        const legG = new THREE.CylinderGeometry(0.11, 0.1, 0.36, 10);
+        const lLeg = new THREE.Mesh(legG, pantsM); lLeg.position.set(-0.13, 0.18, 0); lLeg.castShadow = true;
+        const rLeg = new THREE.Mesh(legG, pantsM); rLeg.position.set(0.13, 0.18, 0); rLeg.castShadow = true;
+        body.add(lLeg, rLeg);
+
+        // Torso
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.31, 0.52, 12), shirtM);
+        torso.position.y = 0.6; torso.castShadow = true;
+        body.add(torso);
+
+        // Apron
+        if (opts.apron) {
+          const ap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.12), mat(opts.apron, 0.7));
+          ap.position.set(0, 0.52, 0.24); ap.castShadow = true;
+          body.add(ap);
+        }
+
+        // Arms
+        const armG = new THREE.CylinderGeometry(0.08, 0.075, 0.36, 10);
+        const lArm = new THREE.Group(); lArm.position.set(-0.33, 0.78, 0);
+        const lArmM = new THREE.Mesh(armG, opts.rolled ? skinM : shirtM); lArmM.position.y = -0.15; lArmM.castShadow = true;
+        lArm.add(lArmM);
+
+        const rArm = new THREE.Group(); rArm.position.set(0.33, 0.78, 0);
+        const rArmM = new THREE.Mesh(armG, opts.rolled ? skinM : shirtM); rArmM.position.y = -0.15; rArmM.castShadow = true;
+        rArm.add(rArmM);
+        body.add(lArm, rArm);
+
+        // Big Chibi Head
+        const head = new THREE.Group();
+        head.position.y = 1.2;
+        body.add(head);
+
+        const headM = new THREE.Mesh(new THREE.SphereGeometry(0.41, 16, 14), skinM);
+        headM.castShadow = true;
+        head.add(headM);
+
+        // Eyes (for blinking)
+        const eyeM = mat(0x1e293b, 0.2);
+        const eyes = [];
+        [-0.14, 0.14].forEach(ex => {
+          const e = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), eyeM);
+          e.position.set(ex, 0.02, 0.36);
+          head.add(e);
+          eyes.push(e);
+        });
+
+        // Rosy cheeks
+        const cheekM = mat(0xfca5a5, 0.9);
+        [-0.22, 0.22].forEach(cx => {
+          const c = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), cheekM);
+          c.scale.set(1.2, 0.6, 0.4);
+          c.position.set(cx, -0.06, 0.35);
+          head.add(c);
+        });
+
+        // Hair cap
+        const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.43, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hairM);
+        hairCap.position.y = 0.04; hairCap.castShadow = true;
+        head.add(hairCap);
+
+        let ponytail = null;
+        if (opts.isGirl) {
+          ponytail = new THREE.Group();
+          ponytail.position.set(0, 0.08, -0.37);
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.09), mat(0xfef08a, 0.5));
+          const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 10), hairM);
+          tail.position.set(0, -0.22, -0.08); tail.rotation.x = 0.35;
+          ponytail.add(rib, tail);
+          head.add(ponytail);
+        } else if (!opts.isChef && !opts.archetype) {
+          for (let i = -1; i <= 1; i++) {
+            const t = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.2, 8), hairM);
+            t.position.set(i * 0.13, 0.42, 0.12); t.rotation.z = -i * 0.28; t.rotation.x = 0.25;
+            head.add(t);
+          }
+        }
+
+        // Accessories by role/archetype
+        if (opts.isChef) {
+          const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.24, 12), mat(0xffffff)); hb.position.y = 0.42;
+          const ht = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 10), mat(0xffffff)); ht.position.y = 0.62; ht.scale.set(1.05, 0.72, 1.05);
+          const st = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.08), hairM); st.position.set(0, -0.1, 0.39);
+          head.add(hb, ht, st);
+        }
+        if (opts.archetype === 'VIP') {
+          const cr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.18, 6), mat(0xfbbf24, 0.25, 0.7));
+          cr.position.y = 0.49; head.add(cr);
+        } else if (opts.archetype === 'CRITIC') {
+          const beret = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.12, 12), mat(0x1f2937));
+          beret.position.set(0.05, 0.42, 0); beret.rotation.z = -0.2; head.add(beret);
+        } else if (opts.archetype === 'SENIOR') {
+          [-0.14, 0.14].forEach(gx => {
+            const gl = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 6, 14), mat(0x475569));
+            gl.position.set(gx, 0.02, 0.4); head.add(gl);
+          });
+        } else if (opts.archetype === 'BUSINESS') {
+          const tie = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.05), mat(0x1e293b));
+          tie.position.set(0, 0.62, 0.29); body.add(tie);
+        }
+
+        // Tiny menu held when reading
+        const menuMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.32, 0.04), mat(0x78350f));
+        menuMesh.position.set(0, 0.85, 0.42);
+        menuMesh.rotation.x = -0.3;
+        menuMesh.visible = false;
+        body.add(menuMesh);
+
+        // Left & Right hand mounts for hero
+        const leftMount = new THREE.Group(); leftMount.position.set(-0.36, 0.72, 0.38);
+        const rightMount = new THREE.Group(); rightMount.position.set(0.36, 0.72, 0.38);
+        body.add(leftMount, rightMount);
+
+        root.userData.rig = { body, lLeg, rLeg, lArm, rArm, head, eyes, ponytail, menuMesh, leftMount, rightMount };
+        return root;
+      }
+
+      // ========================================================================
+      // 6. CHARACTER SELECT 3D TURNTABLE
+      // ========================================================================
+      let previewMesh = null;
+      function buildPreview() {
+        previewGroup.clear();
+        const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.6, 0.36, 24), mat(0xf59e0b, 0.4, 0.2));
+        ped.position.y = -0.18; ped.receiveShadow = true;
+        previewGroup.add(ped);
+        updatePreviewMesh();
+      }
+
+      function updatePreviewMesh() {
+        if (previewMesh) previewGroup.remove(previewMesh);
+        const isGirl = state.hero === 'nadia';
+        previewMesh = createChibi({
+          shirt: isGirl ? 0xffedd5 : 0xffffff,
+          apron: isGirl ? 0xef4444 : 0x1e3a8a,
+          hair: isGirl ? 0x451a03 : 0x1f140e,
+          pants: 0x1e293b,
+          isGirl,
+          rolled: !isGirl
+        });
+        previewMesh.scale.setScalar(1.32);
+        previewGroup.add(previewMesh);
+      }
+
+      // ========================================================================
+      // 7. RESTAURANT 3D ENVIRONMENT (CLASSIC DINER DASH LAYOUT)
+      // ========================================================================
+      const interactables = [];
+      let heroMesh = null;
+      let pakHendraMesh = null;
+      let ticketWheelGroup = null;
+      let coffeeGroup = null;
+      let openSignMat = null;
+      let dragRing = null;
+
+      function makeNumberDisc(num) {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 128;
+        const x = c.getContext('2d');
+        x.fillStyle = '#fffbeb';
+        x.beginPath(); x.arc(64, 64, 58, 0, Math.PI * 2); x.fill();
+        x.lineWidth = 8; x.strokeStyle = '#b45309'; x.stroke();
+        x.fillStyle = '#3b2314';
+        x.font = '700 64px Fredoka, sans-serif';
+        x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillText(String(num), 64, 68);
+        const tex = new THREE.CanvasTexture(c);
+        const m = new THREE.Mesh(
+          new THREE.CircleGeometry(0.32, 20),
+          new THREE.MeshBasicMaterial({ map: tex })
+        );
+        m.rotation.x = -Math.PI / 2;
+        return m;
+      }
+
+      function buildRestaurant(locIdx, tableCount) {
+        envGroup.clear();
+        gameGroup.clear();
+        fxGroup.clear();
+        interactables.length = 0;
+
+        const loc = LOCATIONS[locIdx];
+        scene.background = new THREE.Color(loc.bg);
+
+        // Floor tiles
+        const ts = 1.8;
+        const tGeo = new THREE.BoxGeometry(ts - 0.04, 0.2, ts - 0.04);
+        const fm1 = mat(loc.floor1, 0.85), fm2 = mat(loc.floor2, 0.85);
+        for (let ix = -5; ix < 5; ix++) {
+          for (let iz = -3; iz < 4; iz++) {
+            const tile = new THREE.Mesh(tGeo, (ix + iz) % 2 === 0 ? fm1 : fm2);
+            tile.position.set((ix + 0.5) * ts, -0.1, (iz + 0.5) * ts);
+            tile.receiveShadow = true;
+            envGroup.add(tile);
+          }
+        }
+
+        // Back Wall
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(18.5, 3.4, 0.35), mat(loc.wall, 0.8));
+        backWall.position.set(0, 1.6, -5.5);
+        backWall.receiveShadow = true;
+        envGroup.add(backWall);
+
+        // Front Door & Animated OPEN/CLOSED Sign (Left)
+        const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.6, 2.2), mat(0x78350f));
+        doorFrame.position.set(-8.6, 1.3, -2.5);
+        envGroup.add(doorFrame);
+        openSignMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+        const openSign = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.45, 0.9), openSignMat);
+        openSign.position.set(-8.4, 2.4, -2.5);
+        envGroup.add(openSign);
+
+        // Red Carpet Waiting Line (Left)
+        const carpet = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.05, 8.8), mat(0x991b1b, 0.9));
+        carpet.position.set(-6.6, 0.025, 0.8);
+        carpet.receiveShadow = true;
+        envGroup.add(carpet);
+
+        // Podium Sambutan
+        const pod = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.15, 0.85), mat(loc.counter, 0.5));
+        pod.position.set(-5.0, 0.57, -2.6);
+        pod.castShadow = true;
+        envGroup.add(pod);
+
+        // KITCHEN PASS (Top/Back)
+        const passCounter = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.1, 1.3), mat(loc.counter, 0.55));
+        passCounter.position.set(-0.2, 0.55, -3.8);
+        passCounter.castShadow = true; passCounter.receiveShadow = true;
+        envGroup.add(passCounter);
+
+        const passTop = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.14, 1.42), mat(0xfffbeb, 0.4));
+        passTop.position.set(-0.2, 1.15, -3.8);
+        envGroup.add(passTop);
+
+        // 1. ORDER TICKET WHEEL (Roda Pesanan) - Left of kitchen pass
+        ticketWheelGroup = new THREE.Group();
+        ticketWheelGroup.position.set(-4.1, 1.22, -3.8);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.9, 10), mat(0x94a3b8, 0.3, 0.7));
+        pole.position.y = 0.45;
+        const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.05, 8, 18), mat(0xfbbf24, 0.25, 0.7));
+        wheel.rotation.x = Math.PI / 2;
+        wheel.position.y = 0.88;
+        ticketWheelGroup.add(pole, wheel);
+        const wheelHit = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.2, 12), new THREE.MeshBasicMaterial({ visible: false }));
+        wheelHit.position.y = 0.6;
+        wheelHit.userData = { type: 'WHEEL' };
+        ticketWheelGroup.add(wheelHit);
+        interactables.push(wheelHit);
+        envGroup.add(ticketWheelGroup);
+
+        // 2. PAK HENDRA (Chibi Chef behind pass)
+        pakHendraMesh = createChibi({ shirt: 0xffffff, apron: 0x3b82f6, hair: 0x94a3b8, isChef: true });
+        pakHendraMesh.position.set(-1.5, 0, -4.8);
+        gameGroup.add(pakHendraMesh);
+
+        // 3. 6 SERVING COUNTER SLOTS
+        state.kitchenSlots = [];
+        for (let i = 0; i < 6; i++) {
+          const sx = -2.8 + i * 1.25;
+          const sz = -3.8;
+          const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.04, 14), mat(0xfde68a, 0.5));
+          pad.position.set(sx, 1.24, sz);
+          pad.userData = { type: 'DISH_SLOT', slotIdx: i };
+          envGroup.add(pad);
+          interactables.push(pad);
+
+          const dishG = new THREE.Group();
+          dishG.position.set(sx, 1.28, sz);
+          dishG.visible = false;
+          const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.07, 12), mat(0xffffff));
+          const fd = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), mat(0xf97316));
+          fd.scale.set(1, 0.6, 1); fd.position.y = 0.11;
+          dishG.add(pl, fd);
+          gameGroup.add(dishG);
+
+          state.kitchenSlots.push({
+            idx: i, x: sx, z: sz, standX: sx, standZ: -2.45,
+            state: 'EMPTY', tableId: null, progress: 0, duration: 3.8,
+            dishG, foodMesh: fd
+          });
+        }
+
+        // 4. COFFEE MACHINE (Mesin Kopi) - Right of pass
+        coffeeGroup = new THREE.Group();
+        coffeeGroup.position.set(5.4, 0, -3.8);
+        const cb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), mat(0x78350f)); cb.position.y = 0.55;
+        const ct = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.72, 0.75), mat(0x1f2937, 0.3, 0.5)); ct.position.y = 1.45;
+        const cp = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.32, 10), mat(0x451a03)); cp.position.set(-0.18, 1.26, 0.24);
+        coffeeGroup.add(cb, ct, cp);
+        cb.userData = { type: 'COFFEE' }; ct.userData = { type: 'COFFEE' };
+        coffeeGroup.visible = state.upgrades.coffee > 0;
+        envGroup.add(coffeeGroup);
+        interactables.push(cb, ct);
+
+        // 5. BUS TUB (Bak Piring) - Far Right
+        const tub = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.05, 1.25), mat(0x64748b, 0.4, 0.3));
+        tub.position.set(7.2, 0.52, -3.8);
+        tub.castShadow = true;
+        tub.userData = { type: 'BUSTUB' };
+        envGroup.add(tub);
+        interactables.push(tub);
+        const tubIn = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 0.95), mat(0x38bdf8, 0.2));
+        tubIn.position.set(7.2, 1.04, -3.8);
+        envGroup.add(tubIn);
+
+        // 6. DINING TABLES (4 to 6 tables, neutral chairs that paint to party color!)
+        const allLayouts = [
+          { id: 1, x: -2.6, z: -0.2, cap: 2 },
+          { id: 2, x:  1.4, z: -0.2, cap: 4 },
+          { id: 3, x: -2.6, z:  3.2, cap: 4 },
+          { id: 4, x:  1.4, z:  3.2, cap: 2 },
+          { id: 5, x:  5.4, z: -0.2, cap: 2 },
+          { id: 6, x:  5.4, z:  3.2, cap: 4 }
+        ];
+
+        state.tables = allLayouts.slice(0, tableCount).map(def => {
+          const tg = new THREE.Group();
+          tg.position.set(def.x, 0, def.z);
+
+          const topGeo = def.cap === 4 ? new THREE.BoxGeometry(1.85, 0.14, 1.25) : new THREE.CylinderGeometry(0.8, 0.8, 0.14, 16);
+          const top = new THREE.Mesh(topGeo, mat(0xfffbeb, 0.5));
+          top.position.y = 0.84; top.castShadow = true; top.receiveShadow = true;
+          top.userData = { type: 'TABLE', tableId: def.id };
+          tg.add(top);
+          interactables.push(top);
+
+          const numDisc = makeNumberDisc(def.id);
+          numDisc.position.set(0, 0.92, 0);
+          tg.add(numDisc);
+
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.34, 0.82, 10), mat(0x5c3a21));
+          leg.position.y = 0.41; tg.add(leg);
+
+          // Neutral chairs (0xd6d3d1) that dynamically paint to seated party's color
+          const offsets = def.cap === 4
+            ? [[-0.58, -0.92], [0.58, -0.92], [-0.58, 0.92], [0.58, 0.92]]
+            : [[-0.55, -0.9], [0.55, -0.9]];
+
+          const chairMats = [];
+          const seats = [];
+          offsets.forEach(([cx, cz]) => {
+            const cm = mat(0xd6d3d1, 0.6);
+            chairMats.push(cm);
+            const ch = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.46, 0.52), cm);
+            ch.position.set(cx, 0.23, cz); ch.castShadow = true;
+            tg.add(ch);
+            seats.push({ x: def.x + cx, z: def.z + cz, rotY: cz < 0 ? 0 : Math.PI });
+          });
+
+          // Food & Dirty dishes meshes
+          const foodG = new THREE.Group(); foodG.position.y = 0.94; foodG.visible = false;
+          [-0.35, 0.35].forEach(fx => {
+            const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.06, 10), mat(0xffffff)); p.position.x = fx;
+            const f = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), mat(0xf97316)); f.position.set(fx, 0.08, 0); f.scale.set(1, 0.6, 1);
+            foodG.add(p, f);
+          });
+          tg.add(foodG);
+
+          const dirtyG = new THREE.Group(); dirtyG.position.y = 0.94; dirtyG.visible = false;
+          for (let k = 0; k < 3; k++) {
+            const dp = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.06, 10), mat(0xcbd5e1));
+            dp.position.y = k * 0.065; dirtyG.add(dp);
+          }
+          tg.add(dirtyG);
+
+          envGroup.add(tg);
+          return {
+            ...def,
+            standX: def.x - 1.3, standZ: def.z,
+            seats, chairMats,
+            chairColorId: null, // Neutral initially
+            colorChain: 0,
+            status: 'CLEAN', // CLEAN, OCCUPIED, DIRTY
+            party: null,
+            foodG, dirtyG
+          };
+        });
+
+        // Drag / Hover Ring
+        dragRing = new THREE.Mesh(
+          new THREE.RingGeometry(1.05, 1.28, 28),
+          new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+        );
+        dragRing.rotation.x = -Math.PI / 2;
+        dragRing.position.y = 0.08;
+        dragRing.visible = false;
+        fxGroup.add(dragRing);
+
+        // Protagonist Chibi
+        const isGirl = state.hero === 'nadia';
+        heroMesh = createChibi({
+          shirt: isGirl ? 0xffedd5 : 0xffffff,
+          apron: isGirl ? 0xef4444 : 0x1e3a8a,
+          hair: isGirl ? 0x451a03 : 0x1f140e,
+          pants: 0x1e293b,
+          isGirl,
+          rolled: !isGirl
+        });
+        heroMesh.position.set(0, 0, 1.6);
+        gameGroup.add(heroMesh);
+      }
+
+      // ========================================================================
+      // 8. CUSTOMER PARTIES (1, 2, OR 4) & 5 ARCHETYPES
+      // ========================================================================
+      const LINE_POS = [
+        { x: -6.6, z: -1.6 },
+        { x: -6.6, z:  0.4 },
+        { x: -6.6, z:  2.4 },
+        { x: -6.6, z:  4.4 }
+      ];
+
+      function spawnParty() {
+        const slot = state.waitingLine.findIndex(p => p === null);
+        if (slot === -1) return;
+
+        const stg = state.cfg.stageNum;
+        const r = Math.random();
+        let arch = ARCHETYPES.REGULAR;
+        if (stg >= 25 && r < 0.16) arch = ARCHETYPES.VIP;
+        else if (stg >= 18 && r < 0.32) arch = ARCHETYPES.CRITIC;
+        else if (stg >= 8 && r < 0.52) arch = ARCHETYPES.BUSINESS;
+        else if (stg >= 4 && r < 0.7) arch = ARCHETYPES.SENIOR;
+
+        const size = [1, 2, 2, 4][Math.floor(Math.random() * 4)];
+        const colorCount = Math.min(5, 3 + Math.floor(state.cfg.locIdx / 2));
+        const col = PARTY_COLORS[Math.floor(Math.random() * colorCount)];
+        const pos = LINE_POS[slot];
+
+        const party = {
+          id: state.nextPartyId++,
+          arch, size, color: col,
+          state: 'WAITING', // WAITING, WALKING, MENU, ORDER, WAIT_FOOD, EATING, CHECK
+          x: -8.5, z: pos.z, targetX: pos.x, targetZ: pos.z,
+          tableId: null,
+          hearts: 5.0,
+          timer: 0,
+          members: [],
+          root: new THREE.Group(),
+          hit: null
+        };
+
+        party.root.position.set(party.x, 0, party.z);
+        const offsets = size === 1 ? [[0, 0]]
+          : size === 2 ? [[-0.36, 0], [0.36, 0]]
+          : [[-0.36, -0.32], [0.36, -0.32], [-0.36, 0.32], [0.36, 0.32]];
+
+        offsets.forEach(([ox, oz]) => {
+          const m = createChibi({
+            shirt: col.hex,
+            hair: arch.id === 'SENIOR' ? 0xd1d5db : [0x2c1b18, 0x5a3825, 0x92400e][Math.floor(Math.random() * 3)],
+            skin: [0xfde2c4, 0xf1c27d, 0xe0ac69][Math.floor(Math.random() * 3)],
+            archetype: arch.id
+          });
+          m.position.set(ox, 0, oz);
+          m.scale.setScalar(0.84);
+          party.root.add(m);
+          party.members.push(m);
+        });
+
+        const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.8, 12), new THREE.MeshBasicMaterial({ visible: false }));
+        hit.position.y = 0.9;
+        hit.userData = { type: 'PARTY', partyId: party.id };
+        party.root.add(hit);
+        party.hit = hit;
+        interactables.push(hit);
+
+        gameGroup.add(party.root);
+        state.waitingLine[slot] = party;
+        sfx.doorChime();
+      }
+
+      // ========================================================================
+      // 9. PARTICLES & 2D OVERLAYS
+      // ========================================================================
+      function spawnParticles(x, y, z, hex, count = 8, kind = 'sparkle') {
+        const g = new THREE.SphereGeometry(kind === 'steam' ? 0.13 : 0.08, 6, 6);
+        const m = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.9 });
+        for (let i = 0; i < count; i++) {
+          const mesh = new THREE.Mesh(g, m.clone());
+          mesh.position.set(x, y, z);
+          fxGroup.add(mesh);
+          const a = Math.random() * Math.PI * 2;
+          const s = kind === 'steam' ? 0.45 : (1.5 + Math.random() * 2.2);
+          state.particles.push({
+            mesh, kind,
+            vx: kind === 'steam' ? (Math.random() - 0.5) * 0.4 : Math.cos(a) * s,
+            vy: kind === 'steam' ? (1.1 + Math.random() * 0.7) : (2.1 + Math.random() * 1.8),
+            vz: kind === 'steam' ? (Math.random() - 0.5) * 0.4 : Math.sin(a) * s,
+            life: 0.75, maxLife: 0.75
+          });
+        }
+      }
+
+      function addPopup(x, y, z, text, color = '#10b981') {
+        const el = document.createElement('div');
+        el.className = 'popup-float';
+        el.style.color = color;
+        el.textContent = text;
+        worldOverlay.appendChild(el);
+        state.popups.push({ x, y, z, el, life: 1.3, maxLife: 1.3 });
+      }
+
+      function toScreen(x, y, z) {
+        const v = new THREE.Vector3(x, y, z).project(camera);
+        return {
+          x: (v.x * 0.5 + 0.5) * window.innerWidth,
+          y: (-v.y * 0.5 + 0.5) * window.innerHeight,
+          ok: v.z < 1
+        };
+      }
+
+      // ========================================================================
+      // 10. HANDS, ACTION CHAIN COMBO, QUEUE & 7-STEP SERVICE LOOP
+      // ========================================================================
+      function totalScore() {
+        return Math.max(0, state.scoreBase + state.scoreColor + state.scoreAction - state.scorePenalty);
+      }
+
+      function triggerActionChain(actionType, x, z) {
+        if (state.lastActionType === actionType) {
+          state.actionChain++;
+          const bonus = (state.actionChain - 1) * 50;
+          state.scoreAction += bonus;
+          sfx.comboScale(state.actionChain);
+          addPopup(x, 2.5, z, `KOMBO AKSI x${state.actionChain}! +${bonus}`, '#2563eb');
+          spawnParticles(x, 1.5, z, 0x3b82f6, 10, 'sparkle');
+        } else {
+          state.lastActionType = actionType;
+          state.actionChain = 1;
+        }
+        document.getElementById('hud-chain').textContent = `⚡ Kombo Aksi: x${state.actionChain}`;
+      }
+
+      function updateHandsVisuals() {
+        const fmt = h => {
+          if (!h) return 'Kosong';
+          if (h.type === 'TICKET') return `📋 Tiket #${h.tableId}`;
+          if (h.type === 'DISH') return `🍲 Hidangan #${h.tableId}`;
+          if (h.type === 'DIRTY') return '🍽️ Piring Kotor';
+          if (h.type === 'COFFEE') return '☕ Kopi';
+          return 'Kosong';
+        };
+        document.getElementById('hand-0').textContent = fmt(state.waiter.hands[0]);
+        document.getElementById('hand-1').textContent = fmt(state.waiter.hands[1]);
+        document.getElementById('clear-0').classList.toggle('hidden', !state.waiter.hands[0]);
+        document.getElementById('clear-1').classList.toggle('hidden', !state.waiter.hands[1]);
+
+        if (!heroMesh) return;
+        const rig = heroMesh.userData.rig;
+        [rig.leftMount, rig.rightMount].forEach((mount, i) => {
+          mount.clear();
+          const h = state.waiter.hands[i];
+          if (!h) return;
+          if (h.type === 'TICKET') {
+            mount.add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.03), mat(0xfffbeb)));
+          } else if (h.type === 'DISH') {
+            const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.04, 12), mat(0xffffff));
+            const fd = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), mat(0xf97316)); fd.position.y = 0.09; fd.scale.set(1, 0.6, 1);
+            mount.add(tr, fd);
+          } else if (h.type === 'DIRTY') {
+            mount.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.18, 10), mat(0xcbd5e1)));
+          } else if (h.type === 'COFFEE') {
+            mount.add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.22, 10), mat(0x78350f)));
+          }
+        });
+      }
+
+      function enqueue(act) {
+        const q = state.waiter.queue;
+        if (q.length >= 6) { sfx.error(); return; }
+        const last = q[q.length - 1];
+        if (last && last.type === act.type && last.tableId === act.tableId && last.slotIdx === act.slotIdx) return;
+        q.push(act);
+        sfx.click();
+      }
+
+      function seatPartyAtTable(partyId, table) {
+        const idx = state.waitingLine.findIndex(p => p && p.id === partyId);
+        if (idx === -1) return;
+        const party = state.waitingLine[idx];
+
+        if (table.status !== 'CLEAN' || party.size > table.cap) {
+          sfx.error();
+          addPopup(table.x, 2.0, table.z, `Butuh Meja ${party.size} Kursi!`, '#ef4444');
+          return;
+        }
+
+        state.waitingLine[idx] = null;
+        state.selectedPartyId = null;
+
+        table.status = 'OCCUPIED';
+        table.party = party;
+        party.tableId = table.id;
+        party.state = 'WALKING';
+        party.targetX = table.x;
+        party.targetZ = table.z;
+        party.hearts = Math.min(5.0, party.hearts + 1.0);
+
+        // Authentic Diner Dash Chair Color-Matching!
+        if (table.chairColorId === party.color.id) {
+          table.colorChain++;
+          const bonus = (table.colorChain - 1) * 100;
+          state.scoreColor += bonus;
+          state.waiter.jump = 0.42;
+          sfx.comboScale(table.colorChain + 1);
+          addPopup(table.x, 2.5, table.z, `KOMBO WARNA x${table.colorChain}! +${bonus}`, '#f59e0b');
+          spawnParticles(table.x, 1.4, table.z, 0xfbbf24, 16, 'sparkle');
+        } else {
+          table.chairColorId = party.color.id;
+          table.colorChain = 1;
+          table.chairMats.forEach(cm => cm.color.setHex(party.color.hex));
+          sfx.seat();
+        }
+        updateHUD();
+      }
+
+      function executeAction(act) {
+        const w = state.waiter;
+        w.squash = 0.22;
+
+        if (act.type === 'TABLE') {
+          const table = state.tables.find(t => t.id === act.tableId);
+          if (!table) return;
+
+          // Serve Coffee if holding coffee
+          const cofIdx = w.hands.findIndex(h => h && h.type === 'COFFEE');
+          if (cofIdx !== -1 && table.status === 'OCCUPIED' && table.party) {
+            w.hands[cofIdx] = null;
+            table.party.hearts = Math.min(5.0, table.party.hearts + 2.5);
+            sfx.coffee();
+            addPopup(table.x, 2.2, table.z, '☕ +2.5 Hati!', '#10b981');
+            spawnParticles(table.x, 1.4, table.z, 0x10b981, 10, 'sparkle');
+            updateHandsVisuals();
+            return;
+          }
+
+          // Step 7: Pick up Dirty Dishes
+          if (table.status === 'DIRTY') {
+            const free = w.hands.findIndex(h => h === null);
+            if (free === -1) { sfx.error(); addPopup(w.x, 2.2, w.z, 'Tangan Penuh!', '#ef4444'); return; }
+            w.hands[free] = { type: 'DIRTY' };
+            table.status = 'CLEAN';
+            table.dirtyG.visible = false;
+            sfx.dish();
+            triggerActionChain('CLEAR_DISHES', table.x, table.z);
+            updateHandsVisuals();
+            return;
+          }
+
+          if (table.status !== 'OCCUPIED' || !table.party) return;
+          const party = table.party;
+
+          // Step 2: Take Order Ticket
+          if (party.state === 'ORDER') {
+            const free = w.hands.findIndex(h => h === null);
+            if (free === -1) { sfx.error(); addPopup(w.x, 2.2, w.z, 'Tangan Penuh!', '#ef4444'); return; }
+            w.hands[free] = { type: 'TICKET', tableId: table.id };
+            party.state = 'WAIT_FOOD';
+            party.hearts = Math.min(5.0, party.hearts + 1.0);
+            sfx.scribble();
+            triggerActionChain('TAKE_ORDER', table.x, table.z);
+            addPopup(table.x, 2.1, table.z, `📋 Tiket #${table.id}`, '#3b82f6');
+            updateHandsVisuals();
+            return;
+          }
+
+          // Step 5: Serve Cooked Dish
+          if (party.state === 'WAIT_FOOD') {
+            const dIdx = w.hands.findIndex(h => h && h.type === 'DISH' && h.tableId === table.id);
+            if (dIdx === -1) { sfx.error(); addPopup(w.x, 2.2, w.z, `Butuh Hidangan #${table.id}!`, '#f59e0b'); return; }
+            w.hands[dIdx] = null;
+            party.state = 'EATING';
+            party.timer = party.arch.eat;
+            party.hearts = Math.min(5.0, party.hearts + 1.2);
+            table.foodG.visible = true;
+            sfx.seat();
+            triggerActionChain('SERVE_FOOD', table.x, table.z);
+
+            // VIP special: boosts adjacent tables' hearts by +1 when served happily!
+            if (party.arch.id === 'VIP' && party.hearts >= 3.5) {
+              state.tables.forEach(ot => {
+                if (ot.id !== table.id && ot.party && Math.hypot(ot.x - table.x, ot.z - table.z) < 4.5) {
+                  ot.party.hearts = Math.min(5.0, ot.party.hearts + 1.0);
+                  addPopup(ot.x, 2.0, ot.z, '👑 Aura VIP +1 Hati!', '#f59e0b');
+                }
+              });
+            }
+            updateHandsVisuals();
+            return;
+          }
+
+          // Step 6: Collect Check
+          if (party.state === 'CHECK') {
+            const hMult = Math.max(0.2, party.hearts / 5.0);
+            const decorMult = 1 + state.upgrades.decor * 0.15;
+            const criticBonus = (party.arch.id === 'CRITIC' && party.hearts >= 4.0) ? 120 : 0;
+            const earned = Math.round((party.arch.pay * (party.size === 4 ? 1.35 : 1) + party.arch.pay * 0.75 * hMult * party.arch.tip + criticBonus) * decorMult);
+            state.scoreBase += earned;
+            sfx.cash();
+            triggerActionChain('COLLECT_CHECK', table.x, table.z);
+            addPopup(table.x, 2.2, table.z, `+${earned}`, '#10b981');
+            spawnParticles(table.x, 1.4, table.z, 0xfbbf24, 14, 'sparkle');
+
+            gameGroup.remove(party.root);
+            const hi = interactables.indexOf(party.hit);
+            if (hi !== -1) interactables.splice(hi, 1);
+
+            table.party = null;
+            table.status = 'DIRTY';
+            table.foodG.visible = false;
+            table.dirtyG.visible = true;
+            updateHUD();
+            return;
+          }
+        }
+
+        // Step 3: Hang ALL Tickets on Order Wheel
+        if (act.type === 'WHEEL') {
+          let hung = 0;
+          for (let i = 0; i < 2; i++) {
+            const h = w.hands[i];
+            if (h && h.type === 'TICKET') {
+              state.cookingQueue.push(h.tableId);
+              w.hands[i] = null;
+              hung++;
+            }
+          }
+          if (hung > 0) {
+            state.wheelSpinTimer = 0.6;
+            sfx.wheelSpin();
+            addPopup(-4.1, 2.4, -3.8, `${hung} Tiket Dipasang!`, '#f59e0b');
+            updateHandsVisuals();
+          }
+          return;
+        }
+
+        // Step 4->5: Pick up Cooked Dish
+        if (act.type === 'DISH_SLOT') {
+          const slot = state.kitchenSlots[act.slotIdx];
+          if (!slot || slot.state !== 'READY') return;
+          const free = w.hands.findIndex(h => h === null);
+          if (free === -1) { sfx.error(); addPopup(w.x, 2.2, w.z, 'Tangan Penuh!', '#ef4444'); return; }
+          w.hands[free] = { type: 'DISH', tableId: slot.tableId };
+          slot.state = 'EMPTY';
+          slot.tableId = null;
+          slot.dishG.visible = false;
+          sfx.dish();
+          updateHandsVisuals();
+          return;
+        }
+
+        // Step 7: Drop Dirty Dishes (or discard Coffee) at Bus Tub
+        if (act.type === 'BUSTUB') {
+          let dropped = 0;
+          for (let i = 0; i < 2; i++) {
+            if (w.hands[i] && (w.hands[i].type === 'DIRTY' || w.hands[i].type === 'COFFEE')) {
+              w.hands[i] = null;
+              dropped++;
+            }
+          }
+          if (dropped > 0) {
+            sfx.dish();
+            addPopup(7.2, 2.1, -3.8, 'Piring Dicuci!', '#38bdf8');
+            updateHandsVisuals();
+          }
+          return;
+        }
+
+        // Coffee Machine
+        if (act.type === 'COFFEE' && state.upgrades.coffee > 0) {
+          const free = w.hands.findIndex(h => h === null);
+          if (free === -1) { sfx.error(); addPopup(w.x, 2.2, w.z, 'Tangan Penuh!', '#ef4444'); return; }
+          w.hands[free] = { type: 'COFFEE' };
+          sfx.coffee();
+          addPopup(5.4, 2.2, -3.8, '☕ Ambil Kopi', '#f59e0b');
+          updateHandsVisuals();
+        }
+      }
+
+      // ========================================================================
+      // 11. DRAG-AND-DROP SEATING + RAYCASTING INPUT
+      // ========================================================================
+      const raycaster = new THREE.Raycaster();
+      const ptr = new THREE.Vector2();
+
+      function raycast(cx, cy) {
+        ptr.x = (cx / window.innerWidth) * 2 - 1;
+        ptr.y = -(cy / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(ptr, camera);
+        const hits = raycaster.intersectObjects(interactables, false);
+        return hits.length > 0 ? hits[0].object : null;
+      }
+
+      const drag = {
+        active: false,
+        partyId: null,
+        startX: 0, startY: 0,
+        curX: 0, curY: 0,
+        isDragging: false,
+        hoverTable: null,
+        previewDrag: false,
+        lastX: 0
+      };
+
+      renderer.domElement.addEventListener('pointerdown', e => {
+        if (e.button === 2) {
+          // Right click clears action queue
+          state.waiter.queue = [];
+          sfx.click();
+          return;
+        }
+        if (state.mode === 'CHAR') {
+          drag.previewDrag = true;
+          drag.lastX = e.clientX;
+          return;
+        }
+        if (state.mode !== 'PLAYING') return;
+        sfx.init();
+
+        const obj = raycast(e.clientX, e.clientY);
+        if (obj && obj.userData.type === 'PARTY') {
+          drag.active = true;
+          drag.partyId = obj.userData.partyId;
+          drag.startX = drag.curX = e.clientX;
+          drag.startY = drag.curY = e.clientY;
+          drag.isDragging = false;
+          drag.hoverTable = null;
+          return;
+        }
+
+        // Standard click handling for tables, wheel, dishes, coffee, bus tub
+        if (!obj) { state.selectedPartyId = null; return; }
+        const ud = obj.userData;
+
+        if (ud.type === 'TABLE') {
+          const table = state.tables.find(t => t.id === ud.tableId);
+          if (state.selectedPartyId !== null && table.status === 'CLEAN') {
+            seatPartyAtTable(state.selectedPartyId, table);
+            return;
+          }
+          enqueue({ type: 'TABLE', tableId: table.id, tx: table.standX, tz: table.standZ });
+        } else if (ud.type === 'WHEEL') {
+          enqueue({ type: 'WHEEL', tx: -4.1, tz: -2.45 });
+        } else if (ud.type === 'DISH_SLOT') {
+          const s = state.kitchenSlots[ud.slotIdx];
+          if (s && s.state === 'READY') enqueue({ type: 'DISH_SLOT', slotIdx: s.idx, tx: s.standX, tz: s.standZ });
+          else enqueue({ type: 'WHEEL', tx: -4.1, tz: -2.45 });
+        } else if (ud.type === 'COFFEE') {
+          enqueue({ type: 'COFFEE', tx: 5.4, tz: -2.45 });
+        } else if (ud.type === 'BUSTUB') {
+          enqueue({ type: 'BUSTUB', tx: 7.2, tz: -2.45 });
+        }
+      });
+
+      window.addEventListener('pointermove', e => {
+        if (drag.previewDrag && state.mode === 'CHAR') {
+          previewYaw -= (e.clientX - drag.lastX) * 0.012;
+          drag.lastX = e.clientX;
+          return;
+        }
+        if (!drag.active) return;
+
+        drag.curX = e.clientX;
+        drag.curY = e.clientY;
+        if (Math.hypot(drag.curX - drag.startX, drag.curY - drag.startY) > 12) {
+          drag.isDragging = true;
+        }
+
+        if (drag.isDragging) {
+          const party = state.waitingLine.find(p => p && p.id === drag.partyId);
+          const hit = raycast(e.clientX, e.clientY);
+          drag.hoverTable = null;
+          dragRing.visible = false;
+
+          if (party && hit && hit.userData.type === 'TABLE') {
+            const t = state.tables.find(tb => tb.id === hit.userData.tableId);
+            if (t && t.status === 'CLEAN' && t.cap >= party.size) {
+              drag.hoverTable = t;
+              const isMatch = t.chairColorId === party.color.id;
+              dragRing.material.color.setHex(isMatch ? 0xfbbf24 : 0x10b981);
+              dragRing.position.set(t.x, 0.08, t.z);
+              dragRing.visible = true;
+            }
+          }
+          renderDragTether(party);
+        }
+      });
+
+      window.addEventListener('pointerup', () => {
+        drag.previewDrag = false;
+        if (!drag.active) return;
+
+        if (drag.isDragging) {
+          if (drag.hoverTable) {
+            seatPartyAtTable(drag.partyId, drag.hoverTable);
+          }
+        } else {
+          // Click-to-Seat fallback
+          state.selectedPartyId = state.selectedPartyId === drag.partyId ? null : drag.partyId;
+          sfx.click();
+        }
+
+        drag.active = false;
+        drag.isDragging = false;
+        drag.partyId = null;
+        drag.hoverTable = null;
+        if (dragRing) dragRing.visible = false;
+        dragSvg.innerHTML = '';
+      });
+
+      renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+
+      function renderDragTether(party) {
+        if (!party) { dragSvg.innerHTML = ''; return; }
+        const p0 = toScreen(party.x, 1.0, party.z);
+        const isMatch = drag.hoverTable && drag.hoverTable.chairColorId === party.color.id;
+        const stroke = isMatch ? '#fbbf24' : (drag.hoverTable ? '#10b981' : '#ffffff');
+        let html = `<line x1="${p0.x}" y1="${p0.y}" x2="${drag.curX}" y2="${drag.curY}" stroke="${stroke}" stroke-width="5" stroke-dasharray="10,7" stroke-linecap="round" />`;
+        html += `<circle cx="${drag.curX}" cy="${drag.curY}" r="10" fill="${stroke}" stroke="#3b2314" stroke-width="2.5" />`;
+        if (isMatch) {
+          html += `<text x="${drag.curX}" y="${drag.curY - 18}" text-anchor="middle" fill="#fbbf24" stroke="#3b2314" stroke-width="3" paint-order="stroke" font-family="Fredoka,sans-serif" font-size="16" font-weight="700">✨ KOMBO WARNA!</text>`;
+        }
+        dragSvg.innerHTML = html;
+      }
+
+      // ========================================================================
+      // 12. GAMEPLAY UPDATE LOOP
+      // ========================================================================
+      function updateGameplay(dt) {
+        const cfg = state.cfg;
+
+        // 1. Shift Clock (09:00 -> 18:00)
+        state.shiftElapsed += dt;
+        const progress = Math.min(1, state.shiftElapsed / cfg.shiftDuration);
+        const totalMins = Math.floor(progress * 540); // 9 hours = 540 mins
+        const hr = 9 + Math.floor(totalMins / 60);
+        const mn = Math.floor((totalMins % 60) / 5) * 5;
+        document.getElementById('hud-clock').textContent = `${String(hr).padStart(2, '0')}:${String(mn).padStart(2, '0')}`;
+
+        if (state.shiftElapsed < cfg.shiftDuration) {
+          state.isOpen = true;
+          state.spawnTimer -= dt;
+          if (state.spawnTimer <= 0) {
+            spawnParty();
+            state.spawnTimer = cfg.spawnInterval + Math.random() * 1.4;
+          }
+        } else {
+          if (state.isOpen) {
+            state.isOpen = false;
+            openSignMat.color.setHex(0xef4444);
+            const ob = document.getElementById('hud-open');
+            ob.textContent = 'TUTUP';
+            ob.classList.add('closed');
+            // Politely clear remaining waiting line
+            for (let i = 0; i < state.waitingLine.length; i++) {
+              const p = state.waitingLine[i];
+              if (p) {
+                gameGroup.remove(p.root);
+                const hi = interactables.indexOf(p.hit);
+                if (hi !== -1) interactables.splice(hi, 1);
+                state.waitingLine[i] = null;
+              }
+            }
+          }
+          // End shift once all seated parties leave
+          const anySeated = state.tables.some(t => t.status === 'OCCUPIED');
+          if (!anySeated) {
+            finishShift();
+            return;
+          }
+        }
+
+        // Stereo Cooldown
+        if (state.stereoCooldown > 0) {
+          state.stereoCooldown = Math.max(0, state.stereoCooldown - dt);
+          const sb = document.getElementById('btn-stereo');
+          sb.disabled = state.stereoCooldown > 0;
+          sb.textContent = state.stereoCooldown > 0 ? `🎵 ${Math.ceil(state.stereoCooldown)}d` : '🎵 Stereo';
+        }
+
+        // 2. Waiter movement & Chibi Animations
+        const w = state.waiter;
+        const rig = heroMesh.userData.rig;
+        let moving = false;
+
+        if (w.queue.length > 0) {
+          const act = w.queue[0];
+          const dx = act.tx - w.x, dz = act.tz - w.z;
+          const dist = Math.hypot(dx, dz);
+          const spd = 5.4 * (1 + state.upgrades.speed * 0.18);
+          if (dist <= spd * dt + 0.08) {
+            w.x = act.tx; w.z = act.tz;
+            w.queue.shift();
+            executeAction(act);
+          } else {
+            w.x += (dx / dist) * spd * dt;
+            w.z += (dz / dist) * spd * dt;
+            w.rotY = Math.atan2(dx, dz);
+            moving = true;
+          }
+        }
+
+        heroMesh.position.x = w.x;
+        heroMesh.position.z = w.z;
+        heroMesh.rotation.y = w.rotY;
+
+        if (w.jump > 0) {
+          w.jump = Math.max(0, w.jump - dt);
+          heroMesh.position.y = Math.sin((w.jump / 0.42) * Math.PI) * 0.85;
+        } else {
+          heroMesh.position.y = 0;
+        }
+
+        if (w.squash > 0) {
+          w.squash = Math.max(0, w.squash - dt);
+          const s = Math.sin((w.squash / 0.22) * Math.PI) * 0.2;
+          rig.body.scale.set(1 + s, 1 - s, 1 + s);
+        } else {
+          rig.body.scale.set(1, 1, 1);
+        }
+
+        const carrying = w.hands[0] !== null || w.hands[1] !== null;
+        if (moving) {
+          const t = state.time * 16;
+          rig.body.rotation.x = 0.16;
+          rig.lLeg.rotation.x = Math.sin(t) * 0.65;
+          rig.rLeg.rotation.x = -Math.sin(t) * 0.65;
+          rig.body.position.y = Math.abs(Math.sin(t)) * 0.09;
+          if (rig.ponytail) rig.ponytail.rotation.z = Math.sin(t) * 0.36;
+          w.dustTimer -= dt;
+          if (w.dustTimer <= 0) { w.dustTimer = 0.22; spawnParticles(w.x, 0.08, w.z, 0xe2e8f0, 2, 'steam'); }
+        } else {
+          rig.body.rotation.x = 0;
+          rig.lLeg.rotation.x = rig.rLeg.rotation.x = 0;
+          rig.body.position.y = Math.sin(state.time * 3.5) * 0.03;
+          if (rig.ponytail) rig.ponytail.rotation.z = Math.sin(state.time * 2) * 0.06;
+        }
+
+        rig.lArm.rotation.x = w.hands[0] ? -1.1 : (moving ? -Math.sin(state.time * 16) * 0.55 : 0);
+        rig.rArm.rotation.x = w.hands[1] ? -1.1 : (moving ? Math.sin(state.time * 16) * 0.55 : 0);
+
+        // Blinking eyes
+        const blink = (state.time % 3.5) > 3.38 ? 0.15 : 1;
+        rig.eyes.forEach(e => e.scale.y = blink);
+
+        // 3. Ticket Wheel & Kitchen Cooking
+        if (state.wheelSpinTimer > 0) {
+          state.wheelSpinTimer = Math.max(0, state.wheelSpinTimer - dt);
+          ticketWheelGroup.rotation.y += dt * 14;
+        }
+
+        // Move hung tickets into empty cooking slots
+        const cookMult = 1 - Math.min(0.55, state.upgrades.stove * 0.14);
+        while (state.cookingQueue.length > 0) {
+          const emptySlot = state.kitchenSlots.find(s => s.state === 'EMPTY');
+          if (!emptySlot) break;
+          emptySlot.state = 'COOKING';
+          emptySlot.tableId = state.cookingQueue.shift();
+          emptySlot.progress = 0;
+          emptySlot.duration = 3.8 * cookMult;
+        }
+
+        let anyCooking = false;
+        for (const s of state.kitchenSlots) {
+          if (s.state === 'COOKING') {
+            anyCooking = true;
+            s.progress += dt;
+            if (Math.random() < dt * 2.5) spawnParticles(s.x, 1.4, s.z, 0xffffff, 1, 'steam');
+            if (s.progress >= s.duration) {
+              s.state = 'READY';
+              s.dishG.visible = true;
+              sfx.bell();
+              addPopup(s.x, 2.1, s.z, `🔔 Siap #${s.tableId}!`, '#f59e0b');
+            }
+          } else if (s.state === 'READY' && Math.random() < dt * 1.8) {
+            spawnParticles(s.x, 1.5, s.z, 0xffffff, 1, 'steam');
+          }
+        }
+
+        if (pakHendraMesh) {
+          const pr = pakHendraMesh.userData.rig;
+          pr.body.position.y = Math.abs(Math.sin(state.time * (anyCooking ? 10 : 3))) * 0.05;
+          pr.rArm.rotation.x = anyCooking ? -0.9 + Math.sin(state.time * 14) * 0.4 : 0;
+        }
+
+        // 4. Waiting Line Parties
+        const podMult = 1 - Math.min(0.55, state.upgrades.podium * 0.22);
+        for (let i = 0; i < state.waitingLine.length; i++) {
+          const p = state.waitingLine[i];
+          if (!p) continue;
+          p.x += (p.targetX - p.x) * Math.min(1, dt * 6);
+          p.root.position.set(p.x, 0, p.z);
+          p.hearts -= p.arch.drain * 0.72 * podMult * dt;
+          animateParty(p, false);
+
+          if (p.hearts <= 0) {
+            if (state.selectedPartyId === p.id) state.selectedPartyId = null;
+            gameGroup.remove(p.root);
+            const hi = interactables.indexOf(p.hit);
+            if (hi !== -1) interactables.splice(hi, 1);
+            state.waitingLine[i] = null;
+            state.scorePenalty += 100;
+            sfx.angry();
+            addPopup(p.x, 2.2, p.z, 'Kabur Marah! -100', '#ef4444');
+            updateHUD();
+          }
+        }
+
+        // 5. Seated Parties
+        for (const t of state.tables) {
+          const p = t.party;
+          if (!p) continue;
+
+          if (p.state === 'WALKING') {
+            const dx = t.x - p.x, dz = t.z - p.z;
+            const d = Math.hypot(dx, dz);
+            if (d < 0.25) {
+              p.x = t.x; p.z = t.z;
+              p.root.position.set(0, 0, 0);
+              p.members.forEach((m, idx) => {
+                const sp = t.seats[idx];
+                if (sp) { m.position.set(sp.x, 0, sp.z); m.rotation.y = sp.rotY; }
+              });
+              p.state = 'MENU';
+              p.timer = 2.0;
+            } else {
+              p.x += (dx / d) * 4.6 * dt;
+              p.z += (dz / d) * 4.6 * dt;
+              p.root.position.set(p.x, 0, p.z);
+            }
+          } else if (p.state === 'MENU') {
+            p.timer -= dt;
+            if (p.timer <= 0) p.state = 'ORDER';
+          } else if (p.state === 'EATING') {
+            p.timer -= dt;
+            if (p.timer <= 0) {
+              p.state = 'CHECK';
+              p.hearts = Math.min(5.0, p.hearts + 0.8);
+            }
+          } else if (p.state === 'ORDER' || p.state === 'WAIT_FOOD' || p.state === 'CHECK') {
+            p.hearts -= p.arch.drain * dt;
+            if (p.hearts <= 0) {
+              // Cleanup orphaned orders
+              for (let k = 0; k < 2; k++) {
+                const h = state.waiter.hands[k];
+                if (h && (h.type === 'TICKET' || h.type === 'DISH') && h.tableId === t.id) state.waiter.hands[k] = null;
+              }
+              state.cookingQueue = state.cookingQueue.filter(id => id !== t.id);
+              state.kitchenSlots.forEach(s => { if (s.tableId === t.id) { s.state = 'EMPTY'; s.tableId = null; s.dishG.visible = false; } });
+              updateHandsVisuals();
+
+              gameGroup.remove(p.root);
+              const hi = interactables.indexOf(p.hit);
+              if (hi !== -1) interactables.splice(hi, 1);
+              t.party = null;
+              t.status = 'CLEAN';
+              state.scorePenalty += 100;
+              sfx.angry();
+              addPopup(t.x, 2.3, t.z, 'Pelanggan Pergi! -100', '#ef4444');
+              updateHUD();
+              continue;
+            }
+          }
+          animateParty(p, true);
+        }
+
+        // 6. Particles
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const pt = state.particles[i];
+          pt.life -= dt;
+          pt.mesh.position.x += pt.vx * dt;
+          pt.mesh.position.y += pt.vy * dt;
+          pt.mesh.position.z += pt.vz * dt;
+          if (pt.kind !== 'steam') pt.vy -= 5.5 * dt;
+          pt.mesh.material.opacity = Math.max(0, pt.life / pt.maxLife);
+          if (pt.life <= 0) { fxGroup.remove(pt.mesh); state.particles.splice(i, 1); }
+        }
+
+        renderWorldOverlays(dt);
+      }
+
+      function animateParty(p, seated) {
+        const angry = p.hearts <= 1.2 && p.state !== 'EATING';
+        if (angry && Math.random() < 0.06) spawnParticles(p.x, 1.8, p.z, 0xef4444, 1, 'steam');
+        p.members.forEach((m, i) => {
+          const r = m.userData.rig;
+          r.menuMesh.visible = p.state === 'MENU';
+          r.rArm.rotation.x = (p.state === 'ORDER' || p.state === 'CHECK') ? -2.5 + Math.sin(state.time * 12 + i) * 0.35 : 0;
+          r.head.rotation.x = p.state === 'EATING' ? Math.sin(state.time * 9 + i) * 0.25 : 0;
+          r.body.position.y = angry ? Math.abs(Math.sin(state.time * 16 + i)) * 0.14 : (!seated ? Math.abs(Math.sin(state.time * 4 + i)) * 0.04 : 0);
+        });
+      }
+
+      function heartsHTML(val) {
+        const full = Math.max(0, Math.min(5, Math.ceil(val)));
+        let s = '';
+        for (let i = 0; i < 5; i++) s += i < full ? '❤️' : '🤍';
+        return s;
+      }
+
+      function renderWorldOverlays(dt) {
+        worldOverlay.querySelectorAll('.world-tag, .q-badge').forEach(el => el.remove());
+
+        const addTag = (x, y, z, text, cls, hearts) => {
+          const p = toScreen(x, y, z);
+          if (!p.ok) return;
+          const d = document.createElement('div');
+          d.className = 'world-tag';
+          d.style.left = `${p.x}px`; d.style.top = `${p.y}px`;
+          if (text) {
+            const b = document.createElement('div');
+            b.className = `bubble-pill ${cls || ''}`;
+            b.textContent = text;
+            d.appendChild(b);
+          }
+          if (hearts !== null) {
+            const h = document.createElement('div');
+            h.className = 'hearts-row';
+            h.textContent = heartsHTML(hearts);
+            d.appendChild(h);
+          }
+          worldOverlay.appendChild(d);
+        };
+
+        // Waiting line
+        state.waitingLine.forEach(p => {
+          if (!p) return;
+          const sel = state.selectedPartyId === p.id;
+          addTag(p.x, 1.95, p.z, `${p.arch.badge} ${p.size} Org${sel ? ' ✓' : ''}`, sel ? 'gold' : (p.hearts <= 1.2 ? 'angry' : ''), p.hearts);
+        });
+
+        // Seated tables
+        state.tables.forEach(t => {
+          if (!t.party) return;
+          const p = t.party;
+          if (p.state === 'ORDER') addTag(t.x, 2.05, t.z, '📋 Pesan!', '', p.hearts);
+          else if (p.state === 'WAIT_FOOD') addTag(t.x, 2.05, t.z, p.hearts <= 1.2 ? '😠 Lama!' : null, 'angry', p.hearts);
+          else if (p.state === 'CHECK') addTag(t.x, 2.05, t.z, '💵 Bayar!', 'pay', p.hearts);
+        });
+
+        // Kitchen slots
+        state.kitchenSlots.forEach(s => {
+          if (s.state === 'COOKING') {
+            const pct = Math.round((s.progress / s.duration) * 100);
+            addTag(s.x, 1.85, s.z, `🍳 #${s.tableId} (${pct}%)`, 'dish', null);
+          } else if (s.state === 'READY') {
+            addTag(s.x, 1.85, s.z, `🔔 #${s.tableId}`, 'gold', null);
+          }
+        });
+
+        // Action Queue Numbered Badges (1..6)
+        state.waiter.queue.forEach((act, idx) => {
+          const p = toScreen(act.tx, 1.2, act.tz);
+          if (!p.ok) return;
+          const b = document.createElement('div');
+          b.className = 'q-badge';
+          b.style.left = `${p.x}px`; b.style.top = `${p.y}px`;
+          b.textContent = String(idx + 1);
+          worldOverlay.appendChild(b);
+        });
+
+        // Floating Popups
+        for (let i = state.popups.length - 1; i >= 0; i--) {
+          const pop = state.popups[i];
+          pop.life -= dt;
+          pop.y += dt * 1.1;
+          const p = toScreen(pop.x, pop.y, pop.z);
+          pop.el.style.left = `${p.x}px`; pop.el.style.top = `${p.y}px`;
+          pop.el.style.opacity = Math.max(0, Math.min(1, pop.life / 0.4));
+          if (pop.life <= 0) { pop.el.remove(); state.popups.splice(i, 1); }
+        }
+      }
+
+      // ========================================================================
+      // 13. HUD, STORY, MAP, RECEIPT & SHOP UI
+      // ========================================================================
+      function updateHUD() {
+        const cfg = state.cfg;
+        const sc = totalScore();
+        document.getElementById('hud-stg').textContent = `Stg ${cfg.stageNum} • ${LOCATIONS[cfg.locIdx].short}`;
+        document.getElementById('hud-coins').textContent = state.coins;
+        document.getElementById('hud-score').textContent = sc;
+        document.getElementById('hud-goals').textContent = `Target: ${cfg.goal} • Ahli: ${cfg.expert} ★`;
+        const pct = Math.min(100, Math.round((sc / cfg.expert) * 100));
+        document.getElementById('hud-bar').style.width = `${pct}%`;
+        document.getElementById('mark-goal').style.left = `${Math.round((cfg.goal / cfg.expert) * 100)}%`;
+      }
+
+      function hideScreens() {
+        ['screen-char', 'screen-story', 'screen-map', 'screen-guide', 'screen-pause', 'screen-end'].forEach(id => {
+          document.getElementById(id).classList.add('hidden');
+        });
+      }
+
+      function playStory(lines, heading, cb) {
+        state.mode = 'STORY';
+        state.storyLines = lines;
+        state.storyIdx = 0;
+        state.storyCallback = cb;
+        document.getElementById('story-heading').textContent = heading;
+        hideScreens();
+        showStoryLine();
+        document.getElementById('screen-story').classList.remove('hidden');
+      }
+
+      function showStoryLine() {
+        if (state.storyIdx >= state.storyLines.length) {
+          if (state.storyCallback) state.storyCallback();
+          return;
+        }
+        const l = state.storyLines[state.storyIdx];
+        document.getElementById('story-ico').textContent = l.ico;
+        document.getElementById('story-spk').textContent = l.spk;
+        document.getElementById('story-txt').textContent = l.txt;
+      }
+
+      function startStage(stageNum) {
+        sfx.init();
+        const cfg = getStageConfig(stageNum);
+        const heroName = state.hero === 'raka' ? 'Raka' : 'Nadia';
+        const heroIco = state.hero === 'raka' ? '👦' : '👧';
+
+        const launch = () => {
+          state.cfg = cfg;
+          state.shiftElapsed = 0;
+          state.isOpen = true;
+          state.scoreBase = 0; state.scoreColor = 0; state.scoreAction = 0; state.scorePenalty = 0;
+          state.lastActionType = null; state.actionChain = 0;
+          state.stereoCooldown = 0;
+          state.spawnTimer = 1.0;
+          state.waitingLine = [null, null, null, null];
+          state.selectedPartyId = null;
+          state.cookingQueue = [];
+          state.waiter = { x: 0, z: 1.6, rotY: 0, hands: [null, null], queue: [], squash: 0, jump: 0, dustTimer: 0 };
+          state.particles = [];
+          state.popups.forEach(p => p.el.remove());
+          state.popups = [];
+
+          previewGroup.visible = false;
+          envGroup.visible = gameGroup.visible = fxGroup.visible = true;
+          buildRestaurant(cfg.locIdx, cfg.tableCount);
+
+          const ob = document.getElementById('hud-open');
+          ob.textContent = 'BUKA'; ob.classList.remove('closed');
+          document.getElementById('hud-chain').textContent = '⚡ Kombo Aksi: x0';
+          document.getElementById('btn-stereo').classList.toggle('hidden', state.upgrades.stereo <= 0);
+          document.getElementById('btn-stereo').disabled = false;
+          document.getElementById('btn-stereo').textContent = '🎵 Stereo';
+
+          state.mode = 'PLAYING';
+          hideScreens();
+          document.getElementById('hud').classList.remove('hidden');
+          updateHUD();
+          updateHandsVisuals();
+          spawnParty();
+        };
+
+        // Brief story intro on new locations or boss stages
+        if (cfg.sub === 1 && cfg.locIdx > 0) {
+          playStory([
+            { ico: '👨‍🍳', spk: 'Pak Hendra', txt: `Selamat datang di ${LOCATIONS[cfg.locIdx].name}, ${heroName}! Semakin banyak tamu yang menantikan resep kita!` },
+            { ico: heroIco, spk: heroName, txt: `Ayo kita buktikan pada Chef Victor bahwa masakan warisan keluarga bisa menaklukkan kota!` }
+          ], `📍 Lokasi Baru: ${LOCATIONS[cfg.locIdx].name}`, launch);
+        } else if (cfg.isBoss) {
+          playStory([
+            { ico: '🤵', spk: 'Chef Victor (Rival)', txt: `Hmph! Jangan sombong dulu. Mari kita lihat apakah warungmu sanggup melewati ${LOCATIONS[cfg.locIdx].boss}!` },
+            { ico: heroIco, spk: heroName, txt: `Siap, Pak Hendra! Kita akan berikan pelayanan terbaik hari ini!` }
+          ], `👑 Boss Stage ${cfg.stageNum}: ${LOCATIONS[cfg.locIdx].boss}`, launch);
+        } else {
+          launch();
+        }
+      }
+
+      function finishShift() {
+        state.mode = 'END';
+        document.getElementById('hud').classList.add('hidden');
+        const cfg = state.cfg;
+        const sc = totalScore();
+        const passed = sc >= cfg.goal;
+        const expert = sc >= cfg.expert;
+
+        // Earn coins from shift score
+        const coinEarned = Math.round(sc * 0.45);
+        state.coins += coinEarned;
+
+        if (passed) {
+          sfx.fanfare();
+          state.stars[cfg.stageNum] = Math.max(state.stars[cfg.stageNum] || 0, expert ? 2 : 1);
+          if (cfg.stageNum >= state.unlockedStage && cfg.stageNum < 50) state.unlockedStage = cfg.stageNum + 1;
+          document.getElementById('end-title').textContent = expert ? `🌟 AHLI! Stage ${cfg.stageNum} Sempurna!` : `🎉 Stage ${cfg.stageNum} Berhasil!`;
+          document.getElementById('end-sub').textContent = `Kamu mendapatkan +${coinEarned} Koin! Belanja upgrade dulu sebelum lanjut.`;
+          document.getElementById('btn-end-next').textContent = cfg.stageNum < 50 ? `➡️ Stage ${cfg.stageNum + 1}` : '🏆 Tamat! Peta';
+        } else {
+          sfx.fail();
+          document.getElementById('end-title').textContent = `😅 Target Stage ${cfg.stageNum} Belum Tercapai`;
+          document.getElementById('end-sub').textContent = `Kamu tetap mendapat +${coinEarned} Koin untuk upgrade. Coba lagi!`;
+          document.getElementById('btn-end-next').textContent = `🔄 Ulang Stage ${cfg.stageNum}`;
+        }
+
+        writeSave();
+
+        document.getElementById('receipt-box').style.display = 'block';
+        document.getElementById('rc-base').textContent = `+${state.scoreBase}`;
+        document.getElementById('rc-color').textContent = `+${state.scoreColor}`;
+        document.getElementById('rc-action').textContent = `+${state.scoreAction}`;
+        document.getElementById('rc-pen').textContent = state.scorePenalty > 0 ? `-${state.scorePenalty}` : '0';
+        document.getElementById('rc-total').textContent = `${sc} / ${cfg.goal}`;
+
+        renderShop();
+        document.getElementById('screen-end').classList.remove('hidden');
+      }
+
+      function renderShop() {
+        document.getElementById('shop-coins').textContent = state.coins;
+        const g = document.getElementById('shop-grid');
+        g.innerHTML = '';
+        UPGRADES.forEach(u => {
+          const lvl = state.upgrades[u.id];
+          const max = lvl >= u.max;
+          const cost = u.base + lvl * u.step;
+          const card = document.createElement('div');
+          card.className = 'upg-card';
+          card.innerHTML = `
+            <div class="upg-top">
+              <div class="upg-ico">${u.icon}</div>
+              <div><h5>${u.name}</h5><p>${u.desc}</p></div>
+            </div>
+            <div class="upg-bot">
+              <span class="lvl-tag">Lv. ${lvl}/${u.max}</span>
+              <button class="buy-btn" ${(!max && state.coins >= cost) ? '' : 'disabled'}>${max ? 'MAKS' : `💰 ${cost}`}</button>
+            </div>
+          `;
+          card.querySelector('.buy-btn').addEventListener('click', () => {
+            if (!max && state.coins >= cost) {
+              state.coins -= cost;
+              state.upgrades[u.id]++;
+              sfx.cash();
+              writeSave();
+              renderShop();
+              document.getElementById('map-coins').textContent = state.coins;
+            }
+          });
+          g.appendChild(card);
+        });
+      }
+
+      function renderMap() {
+        document.getElementById('map-coins').textContent = state.coins;
+        const loc = LOCATIONS[state.mapLoc];
+        document.getElementById('map-desc').textContent = `${loc.name} — ${loc.desc}`;
+
+        const tabs = document.getElementById('loc-tabs');
+        tabs.innerHTML = '';
+        LOCATIONS.forEach((l, idx) => {
+          const unlocked = state.sandbox || state.unlockedStage >= idx * 10 + 1;
+          const b = document.createElement('button');
+          b.className = `loc-tab ${state.mapLoc === idx ? 'active' : ''} ${unlocked ? '' : 'locked'}`;
+          b.textContent = `${unlocked ? '' : '🔒 '}${l.short}`;
+          b.addEventListener('click', () => { state.mapLoc = idx; sfx.click(); renderMap(); });
+          tabs.appendChild(b);
+        });
+
+        const grid = document.getElementById('stage-grid');
+        grid.innerHTML = '';
+        for (let i = 1; i <= 10; i++) {
+          const stg = state.mapLoc * 10 + i;
+          const unlocked = state.sandbox || stg <= state.unlockedStage;
+          const st = state.stars[stg] || 0;
+          const b = document.createElement('button');
+          b.className = `stage-btn ${i === 10 ? 'boss' : ''} ${st > 0 ? 'cleared' : ''}`;
+          b.disabled = !unlocked;
+          b.innerHTML = `<span>${i === 10 ? '👑 ' : ''}${stg}</span><span style="font-size:0.7rem;">${st === 2 ? '⭐⭐' : (st === 1 ? '⭐' : (unlocked ? 'Main' : '🔒'))}</span>`;
+          b.addEventListener('click', () => startStage(stg));
+          grid.appendChild(b);
+        }
+      }
+
+      function openCharScreen() {
+        state.mode = 'CHAR';
+        hideScreens();
+        document.getElementById('hud').classList.add('hidden');
+        envGroup.visible = gameGroup.visible = fxGroup.visible = false;
+        previewGroup.visible = true;
+        scene.background = new THREE.Color(0x2b1c13);
+        buildPreview();
+        document.getElementById('screen-char').classList.remove('hidden');
+      }
+
+      function openMap() {
+        state.mode = 'MAP';
+        hideScreens();
+        document.getElementById('hud').classList.add('hidden');
+        renderMap();
+        document.getElementById('screen-map').classList.remove('hidden');
+      }
+
+      // ========================================================================
+      // 14. BUTTON EVENTS
+      // ========================================================================
+      document.getElementById('opt-raka').addEventListener('click', () => {
+        state.hero = 'raka'; writeSave(); sfx.click();
+        document.getElementById('opt-raka').classList.add('selected');
+        document.getElementById('opt-nadia').classList.remove('selected');
+        updatePreviewMesh();
+      });
+      document.getElementById('opt-nadia').addEventListener('click', () => {
+        state.hero = 'nadia'; writeSave(); sfx.click();
+        document.getElementById('opt-nadia').classList.add('selected');
+        document.getElementById('opt-raka').classList.remove('selected');
+        updatePreviewMesh();
+      });
+
+      document.getElementById('btn-start-story').addEventListener('click', () => {
+        sfx.init(); sfx.click();
+        const hn = state.hero === 'raka' ? 'Raka' : 'Nadia';
+        const hi = state.hero === 'raka' ? '👦' : '👧';
+        playStory([
+          { ico: '👨‍🍳', spk: 'Pak Hendra (Ayah)', txt: `Terima kasih sudah pulang dari kota, ${hn}. Warung kampung kita hampir tutup karena Ayah mulai kewalahan...` },
+          { ico: hi, spk: hn, txt: `Aku sudah resign dari kantorku, Yah! Kita akan besarkan lagi warung ini sampai mengalahkan Chef Victor di Grand Bistro!` },
+          { ico: '👨‍🍳', spk: 'Pak Hendra (Ayah)', txt: `Ayah jaga dapur! Ingat: seret tamu ke meja, pasang tiket di Roda Pesanan, dan kejar Kombo Warna kursi!` }
+        ], '📖 Kisah Bistro Warisan', openMap);
+      });
+
+      document.getElementById('btn-story-next').addEventListener('click', () => { sfx.click(); state.storyIdx++; showStoryLine(); });
+      document.getElementById('btn-story-skip').addEventListener('click', () => { sfx.click(); if (state.storyCallback) state.storyCallback(); });
+
+      document.getElementById('btn-sandbox').addEventListener('click', e => {
+        state.sandbox = !state.sandbox;
+        e.target.textContent = `🔓 Mode Uji Coba (Buka 50 Stage): ${state.sandbox ? 'AKTIF' : 'MATI'}`;
+        sfx.click(); renderMap();
+      });
+
+      document.getElementById('btn-map-shop').addEventListener('click', () => {
+        sfx.click(); hideScreens();
+        document.getElementById('end-title').textContent = '🛒 Toko Upgrade';
+        document.getElementById('end-sub').textContent = 'Tingkatkan kecepatan, dapur, dan layanan restoranmu!';
+        document.getElementById('receipt-box').style.display = 'none';
+        document.getElementById('btn-end-next').textContent = '🗺️ Kembali ke Peta';
+        renderShop();
+        document.getElementById('screen-end').classList.remove('hidden');
+      });
+
+      document.getElementById('btn-map-char').addEventListener('click', () => { sfx.click(); openCharScreen(); });
+      document.getElementById('btn-mute').addEventListener('click', e => { e.target.textContent = sfx.toggle() ? '🔇' : '🔊'; });
+      document.getElementById('btn-guide').addEventListener('click', () => {
+        if (state.mode === 'PLAYING') { state.mode = 'PAUSED'; document.getElementById('screen-guide').classList.remove('hidden'); }
+      });
+      document.getElementById('btn-close-guide').addEventListener('click', () => {
+        document.getElementById('screen-guide').classList.add('hidden');
+        state.mode = 'PLAYING';
+      });
+      document.getElementById('btn-pause').addEventListener('click', () => {
+        if (state.mode === 'PLAYING') { state.mode = 'PAUSED'; document.getElementById('screen-pause').classList.remove('hidden'); }
+      });
+      document.getElementById('btn-resume').addEventListener('click', () => { document.getElementById('screen-pause').classList.add('hidden'); state.mode = 'PLAYING'; });
+      document.getElementById('btn-restart').addEventListener('click', () => startStage(state.cfg.stageNum));
+      document.getElementById('btn-pause-map').addEventListener('click', openMap);
+
+      document.getElementById('btn-end-next').addEventListener('click', () => {
+        if (state.mode === 'MAP') { openMap(); return; }
+        const sc = totalScore();
+        if (sc >= state.cfg.goal && state.cfg.stageNum < 50) startStage(state.cfg.stageNum + 1);
+        else if (sc >= state.cfg.goal) openMap();
+        else startStage(state.cfg.stageNum);
+      });
+      document.getElementById('btn-end-map').addEventListener('click', openMap);
+
+      document.getElementById('btn-clear-q').addEventListener('click', () => { state.waiter.queue = []; sfx.click(); });
+      document.getElementById('btn-stereo').addEventListener('click', () => {
+        if (state.stereoCooldown > 0 || state.upgrades.stereo <= 0) return;
+        state.stereoCooldown = 18;
+        sfx.stereo();
+        state.waitingLine.forEach(p => {
+          if (p) {
+            p.hearts = Math.min(5.0, p.hearts + 1.5);
+            addPopup(p.x, 2.2, p.z, '🎵 +1.5 Hati!', '#8b5cf6');
+          }
+        });
+      });
+
+      document.getElementById('clear-0').addEventListener('click', () => { state.waiter.hands[0] = null; sfx.dish(); updateHandsVisuals(); });
+      document.getElementById('clear-1').addEventListener('click', () => { state.waiter.hands[1] = null; sfx.dish(); updateHandsVisuals(); });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // ========================================================================
+      // 15. MAIN LOOP
+      // ========================================================================
+      let lastTs = 0;
+      function animate(ts) {
+        requestAnimationFrame(animate);
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        state.time += dt;
+
+        if (state.mode === 'CHAR' && previewMesh) {
+          if (!drag.previewDrag) previewYaw += dt * 0.45;
+          const r = previewMesh.userData.rig;
+          r.body.position.y = Math.sin(state.time * 4) * 0.04;
+          if (r.ponytail) r.ponytail.rotation.z = Math.sin(state.time * 3) * 0.12;
+        } else if (state.mode === 'PLAYING') {
+          updateGameplay(dt);
+        }
+
+        updateCamera();
+        renderer.render(scene, camera);
+      }
+
+      window.onload = () => {
+        loadSave();
+        document.getElementById('opt-raka').classList.toggle('selected', state.hero === 'raka');
+        document.getElementById('opt-nadia').classList.toggle('selected', state.hero === 'nadia');
+        openCharScreen();
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>
